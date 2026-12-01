@@ -226,7 +226,9 @@ function quote() {
 
 function currentPrice() {
   return (
-    state.health?.quote?.bid ?? state.liveCandles[state.tf]?.at(-1)?.close ?? NaN
+    state.health?.quote?.bid ??
+    state.liveCandles[state.tf]?.at(-1)?.close ??
+    NaN
   );
 }
 
@@ -575,11 +577,6 @@ async function startSession(api: ApiClient, health: any, connection: any) {
   await refreshData(true, true);
   return live;
 }
-
-// Step 1 of every flow: POST /mt5/connections stores the credentials and makes
-// the worker log the terminal in. Its id scopes every later request. If the
-// worker is offline or still switching, history opens and trading stays paused
-// until refreshData sees the connection become active.
 async function connectApi(values: ConnectionValues & { base: string }) {
   const { base, ...credentials } = values;
   modalError.value = "";
@@ -591,7 +588,16 @@ async function connectApi(values: ConnectionValues & { base: string }) {
     await api.health();
     const health = await api.workerHealth();
     const { status: created, data } = await api.connect(body);
-    const id = data?.id ?? data?.connection_id;
+
+    const id =
+      data?.id ??
+      data?.connection_id ??
+      (await api.connections().catch(() => null))?.connections.find(
+        (c) =>
+          Number(c.login) === body.connection_login &&
+          c.server === body.server &&
+          c.mode === body.connectionType,
+      )?.id;
     if (!id) throw new Error("The API did not return a connection id.");
     api.connectionId = id;
     let connection: any = {
@@ -999,14 +1005,10 @@ async function captureChart(svgSource: string) {
       canvas.toBlob(r, "image/png"),
     );
     if (!blob) throw new Error("Chart capture failed.");
-    const file = new File(
-      [blob],
-      `${state.symbol}-${state.tf}-snapshot.png`,
-      {
-        type: "image/png",
-        lastModified: Date.now(),
-      },
-    );
+    const file = new File([blob], `${state.symbol}-${state.tf}-snapshot.png`, {
+      type: "image/png",
+      lastModified: Date.now(),
+    });
     if (state.uploads.length >= 6)
       throw new Error(
         "Remove a screenshot before adding another (maximum six).",

@@ -1040,14 +1040,16 @@ function closeModalDialog() {
 }
 
 function prepareSettingsModal() {
-  // Prefill everything but the password from the current API session.
+  // Prefill from the current API session, falling back to the demo
+  // account from .env (NUXT_PUBLIC_DEMO_*).
   const c = state.connection;
+  const pub = config.public;
   connBase.value =
-    state.base || defaultBase(String(config.public.apiBase || ""));
+    state.base || defaultBase(String(pub.apiBase || ""));
   connMode.value = c?.mode ?? state.connectMode;
-  connLogin.value = c?.login ? String(c.login) : "";
-  connPassword.value = "";
-  connServer.value = c?.server ?? "";
+  connLogin.value = c?.login ? String(c.login) : String(pub.demoLogin || "");
+  connPassword.value = String(pub.demoPassword || "");
+  connServer.value = c?.server || String(pub.demoServer || "");
   connBroker.value = c?.broker ?? "";
   connRealConfirm.value = false;
 }
