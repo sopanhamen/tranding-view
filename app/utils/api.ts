@@ -1,4 +1,5 @@
-// FastAPI client + execution helpers for the Gold Market & MT5 API v0.2.0.
+// FastAPI client + execution helpers for the Gold Market & MT5 API v0.2.0
+// (/api/v1 workspace routes and the /api/v2 deterministic strategy pipeline).
 // Network transport goes through Nuxt $fetch (exposed as window.aurumFetch).
 
 export const TIMEFRAMES = ["M5", "M10", "M15", "M30", "H1", "H4"];
@@ -110,6 +111,32 @@ export const ENDPOINTS: [string, string, string, string][] = [
   ["History", "GET", "/audit", "Append-only audit trail"],
 ];
 
+// v2: deterministic regime-routed pipeline (no AI). Paths are under /api/v2.
+export const V2_ENDPOINTS: [string, string, string, string][] = [
+  ["Market", "GET", "/market/regime", "Regime of the closed candles and the strategy it routes to"],
+  ["Market", "GET", "/market/features", "Data quality and indicator features as strategies see them"],
+  ["Strategies", "GET", "/strategies", "Registry, frozen parameters and regime routing"],
+  ["Strategies", "POST", "/strategies/{id}/analyze", "Run one strategy; informational, nothing stored"],
+  ["Consensus", "POST", "/analysis/consensus", "Validate the routed signal; stores a candidate or WAIT"],
+  ["Risk", "POST", "/risk/validate", "Risk engine on a candidate; approved=false means WAIT"],
+  ["Orders", "POST", "/orders/preview", "Exact broker request the candidate would send"],
+  ["Orders", "POST", "/orders/execute", "Owner approval: queue the candidate's order"],
+  ["Orders", "POST", "/orders/cancel", "Cancel a queued command or a broker pending order"],
+  ["Trades", "GET", "/trades/monitor", "Open trades, pending orders and in-flight commands"],
+  ["Trades", "GET", "/trades/history", "Finished trades with performance per strategy version"],
+];
+
+export const REGIMES = ["TRENDING", "BREAKOUT", "RANGING", "HIGH_VOLATILITY", "UNCLEAR"];
+
+// The consensus checks in the order the server applies them.
+export const CONSENSUS_CHECKS: [string, string][] = [
+  ["DATA_QUALITY", "Data quality"],
+  ["REGIME_CLEAR", "Regime clear"],
+  ["SETUP_PRESENT", "Setup present"],
+  ["DIRECTION_AGREES", "Direction agrees"],
+  ["NO_CONFLICT", "No conflict"],
+];
+
 // ---- Errors ----------------------------------------------------------------
 
 export class ApiError extends Error {
@@ -170,6 +197,17 @@ const CODE_COPY: Record<string, string> = {
   AI_FAILED:
     "The AI provider failed or returned an invalid analysis. No trade was created.",
   SYMBOL_UNSUPPORTED: "The server is configured for a different symbol.",
+  // v2
+  STRATEGY_NOT_FOUND: "The server does not know this strategy.",
+  NOT_A_CANDIDATE:
+    "This analysis was not created by the v2 consensus. Run consensus again.",
+  NO_SETUP: "This candidate says wait. There is nothing to execute.",
+  REWARD_RISK_TOO_LOW:
+    "The selected target's reward/risk is below the risk engine floor.",
+  RISK_NOT_APPROVED:
+    "The risk engine did not approve this order. Check the rejections and try again.",
+  IDEMPOTENCY_KEY_REQUIRED:
+    "Cancelling a pending order needs an idempotency key. Reopen the action and try again.",
 };
 
 export function errorMessage(error: unknown): string {
@@ -342,6 +380,23 @@ export function sizingBody(type: SizingType, raw: string): any {
   return { type, [field]: value };
 }
 
+// Sizing, target and slippage limits shared by v1 orders/plans and v2 candidates.
+function orderLimits(values: ExecutionValues) {
+  const limits = {
+    sizing: sizingBody(values.sizingType, values.sizingValue),
+    take_profit_index: Number(values.tp),
+    max_spread_points: Number(values.spread),
+    max_deviation_points: Number(values.deviation),
+  };
+  const spread = limits.max_spread_points;
+  if (!Number.isFinite(spread) || spread <= 0)
+    throw new Error("Enter a positive spread limit.");
+  const deviation = limits.max_deviation_points;
+  if (!Number.isInteger(deviation) || deviation < 0 || deviation > 1000)
+    throw new Error("Deviation must be a whole number from 0 to 1,000.");
+  return limits;
+}
+
 export function executionPayload(
   analysis: any,
   connectionId: string,
@@ -351,17 +406,8 @@ export function executionPayload(
   const common = {
     analysis_id: analysis.id,
     connection_id: connectionId,
-    sizing: sizingBody(values.sizingType, values.sizingValue),
-    take_profit_index: Number(values.tp),
-    max_spread_points: Number(values.spread),
-    max_deviation_points: Number(values.deviation),
+    ...orderLimits(values),
   };
-  const spread = common.max_spread_points;
-  if (!Number.isFinite(spread) || spread <= 0)
-    throw new Error("Enter a positive spread limit.");
-  const deviation = common.max_deviation_points;
-  if (!Number.isInteger(deviation) || deviation < 0 || deviation > 1000)
-    throw new Error("Deviation must be a whole number from 0 to 1,000.");
 
   if (kind === "plan")
     return { ...common, execution_mode: "WHEN_CONDITIONS_MET", max_entries: 1 };
@@ -377,6 +423,20 @@ export function executionPayload(
   if (price < lo || price > hi)
     throw new Error("The order price must sit inside the entry zone.");
   return { ...order, order_type: orderType, price };
+}
+
+// v2 candidate order: side, order type and price come from the candidate, so
+// only sizing, target and slippage limits travel.
+export function candidatePayload(
+  candidateId: string,
+  connectionId: string,
+  values: ExecutionValues,
+): any {
+  return {
+    analysis_id: candidateId,
+    connection_id: connectionId,
+    ...orderLimits(values),
+  };
 }
 
 // ---- Connection ----------------------------------------------------------------
@@ -442,6 +502,7 @@ interface RequestOptions {
 type Params = Record<string, unknown>;
 
 const V1 = "/api/v1";
+const V2 = "/api/v2";
 const DEFAULT_TIMEOUT = 20_000;
 // AI analysis with screenshots routinely takes over a minute.
 const ANALYSIS_TIMEOUT = 110_000;
@@ -676,5 +737,81 @@ export class ApiClient {
 
   audit(limit = 100, filters: Record<string, string> = {}) {
     return this.get("/audit", { limit, ...filters });
+  }
+
+  // ---- v2 ------------------------------------------------------------------
+  // GETs carry connection_id in the query, POSTs in the body.
+
+  private v2(path: string, params: Params = {}) {
+    return this.request(
+      V2 + path + query({ ...params, connection_id: this.connectionId }),
+    );
+  }
+
+  private v2Post(path: string, body: any, options: RequestOptions = {}) {
+    return this.request(V2 + path, { method: "POST", body, ...options });
+  }
+
+  regime(timeframe: string) {
+    return this.v2("/market/regime", { timeframe });
+  }
+
+  features(timeframe: string) {
+    return this.v2("/market/features", { timeframe });
+  }
+
+  strategies() {
+    return this.request(V2 + "/strategies");
+  }
+
+  analyzeStrategy(id: string, timeframe: string) {
+    return this.v2Post(`/strategies/${seg(id)}/analyze`, {
+      connection_id: this.connectionId,
+      timeframe,
+    });
+  }
+
+  consensus(timeframe: string, horizon: number) {
+    return this.v2Post("/analysis/consensus", {
+      connection_id: this.connectionId,
+      timeframe,
+      horizon_minutes: horizon,
+    });
+  }
+
+  validateRisk(body: any, signal?: AbortSignal) {
+    return this.v2Post("/risk/validate", body, { signal });
+  }
+
+  previewCandidate(body: any, signal?: AbortSignal) {
+    return this.v2Post("/orders/preview", body, { signal });
+  }
+
+  executeCandidate(body: any, key: string) {
+    return this.v2Post("/orders/execute", body, { idempotencyKey: key });
+  }
+
+  // Exactly one target: a QUEUED command (200) or a broker pending order (202,
+  // needs `key`).
+  cancelV2(target: { command_id: string } | { pending_ticket: string }, key?: string) {
+    return this.v2Post(
+      "/orders/cancel",
+      { connection_id: this.connectionId, ...target },
+      { idempotencyKey: key },
+    );
+  }
+
+  monitor() {
+    return this.v2("/trades/monitor");
+  }
+
+  tradeHistory(params: {
+    strategy?: string;
+    outcome?: string;
+    timeframe?: string;
+    source?: string;
+    limit?: number;
+  }) {
+    return this.v2("/trades/history", params);
   }
 }

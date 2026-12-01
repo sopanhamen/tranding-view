@@ -18,6 +18,10 @@ const routeTitles: Record<RouteName, string> = {
   performance: 'Performance',
   connection: 'Connection',
   api: 'API reference',
+  desk: 'Decision desk',
+  strategies: 'Strategies',
+  monitor: 'Trade monitor',
+  journal: 'Strategy journal',
 }
 
 const pathToRoute = Object.fromEntries(
@@ -57,6 +61,14 @@ const terminal = computed(() => {
   const age = Math.round(h.snapshot_age_seconds ?? 0)
   return { ok: true, title: 'MT5 terminal', detail: `Snapshot ${age}s old` }
 })
+
+// v2: the deterministic regime-routed pipeline (no AI).
+const engineLinks = [
+  { route: 'desk' as RouteName, label: 'Decision desk', icon: 'crosshair' },
+  { route: 'strategies' as RouteName, label: 'Strategies', icon: 'filter' },
+  { route: 'monitor' as RouteName, label: 'Trade monitor', icon: 'monitor' },
+  { route: 'journal' as RouteName, label: 'Strategy journal', icon: 'bars' },
+]
 
 const manageLinks = [
   { route: 'connection' as RouteName, label: 'Connection', icon: 'plug' },
@@ -102,6 +114,20 @@ onUnmounted(() => {
         </NuxtLink>
       </nav>
       <div class="nav-divider" />
+      <p class="nav-label">Strategy engine <span class="tag">v2</span></p>
+      <nav class="nav">
+        <NuxtLink
+          v-for="l in engineLinks"
+          :key="l.route"
+          :to="ROUTE_PATHS[l.route]"
+          :class="{ active: currentRoute === l.route }"
+          :aria-label="l.label"
+          :aria-current="currentRoute === l.route ? 'page' : undefined"
+        >
+          <Icon :name="l.icon" /><span>{{ l.label }}</span>
+        </NuxtLink>
+      </nav>
+      <div class="nav-divider" />
       <p class="nav-label">Manage</p>
       <nav class="nav">
         <NuxtLink
@@ -119,10 +145,10 @@ onUnmounted(() => {
         <div class="terminal-mini">
           <div class="row between">
             <span class="row"><span class="dot" :class="terminal.ok ? 'positive' : 'negative'" />{{ terminal.title }}</span>
-            <span v-if="state.account.mode" class="badge" :class="state.account.mode === 'real' ? 'red' : 'amber'">{{ state.account.mode.toUpperCase() }}</span>
+            <span v-if="state.account.mode" class="badge" :class="state.account.mode === 'real' ? 'red' : 'amber'">{{ state.account.mode.charAt(0).toUpperCase() + state.account.mode.slice(1) }}</span>
           </div>
           <div class="row between muted small">
-            <span class="mono">{{ esc(state.account.login ?? '—') }}</span>
+            <span class="num">{{ esc(state.account.login ?? '—') }}</span>
             <span>{{ terminal.detail }}</span>
           </div>
         </div>
@@ -141,7 +167,7 @@ onUnmounted(() => {
           <div class="breadcrumb"><span>Workspace</span><span class="subtle">/</span><span>{{ routeTitles[currentRoute] }}</span></div>
         </div>
         <div class="topbar-actions">
-          <time class="mono muted">{{ timefmt(now) }} <span class="subtle">UTC+7</span></time>
+          <time class="num muted">{{ timefmt(now) }} <span class="subtle">UTC+7</span></time>
           <button class="mode-chip" @click="onModeChip">
             <span class="dot" />{{
               !state.api

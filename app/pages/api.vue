@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useWorkspace } from '~/composables/useWorkspace'
-import { ENDPOINTS } from '~/utils/api'
+import { ENDPOINTS, V2_ENDPOINTS } from '~/utils/api'
 
 const { state } = useWorkspace()
 
@@ -26,6 +26,16 @@ const endpointsFor = (g: string) => ENDPOINTS.filter((e) => e[0] === g)
         <code>/api/v1{{ e[2] }}</code>
         <span>{{ e[3] }}</span>
       </div>
+    </section>
+
+    <section class="panel api-group">
+      <div class="panel-head"><h2>Strategy engine · v2</h2><span class="tag">{{ V2_ENDPOINTS.length }} endpoints</span></div>
+      <div v-for="e in V2_ENDPOINTS" :key="e[1] + e[2]" class="api-row">
+        <span class="method" :class="e[1].toLowerCase()">{{ e[1] }}</span>
+        <code>/api/v2{{ e[2] }}</code>
+        <span>{{ e[3] }}</span>
+      </div>
+      <div class="panel-body hint">Deterministic regime → consensus → risk → preview → owner approval. No AI provider is called. <code>/orders/execute</code> needs an <code>Idempotency-Key</code>; a pending-order cancel does too.</div>
     </section>
 
     <section class="panel api-group">

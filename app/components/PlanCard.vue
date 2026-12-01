@@ -40,7 +40,7 @@ function askCancel() {
       p.value.state === "QUEUED"
         ? "Only possible while its order is still waiting in the queue."
         : "Stop monitoring before an order enters the queue.",
-    bodyHtml: `<div class="notice">Plan <span class="mono">${esc(short(p.value.id))}</span> will stop watching its entry conditions. This does not close an existing position, and the analysis stays reserved.</div>`,
+    bodyHtml: `<div class="notice">Plan <span class="num">${esc(short(p.value.id))}</span> will stop watching its entry conditions. This does not close an existing position, and the analysis stays reserved.</div>`,
     label: "Cancel trade plan",
     danger: true,
     onConfirm: () => cancelPlan(p.value.id),
@@ -131,7 +131,7 @@ function askCancel() {
     </div>
 
     <div class="card-footer">
-      <span class="mono">{{ short(p.id) }}</span>
+      <span class="num">{{ short(p.id) }}</span>
       <div class="row">
         <FormButton
           v-if="

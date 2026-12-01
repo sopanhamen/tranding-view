@@ -58,14 +58,14 @@ const pl = (p: any) => pnl(p);
                 >
               </div>
             </td>
-            <td class="mono">{{ money(p.volume) }}</td>
-            <td class="mono">{{ money(p.price_open) }}</td>
+            <td class="num">{{ money(p.volume) }}</td>
+            <td class="num">{{ money(p.price_open) }}</td>
             <template v-if="!props.compact">
-              <td class="mono">{{ money(p.sl) }}</td>
-              <td class="mono">{{ money(p.tp) }}</td>
+              <td class="num">{{ money(p.sl) }}</td>
+              <td class="num">{{ money(p.tp) }}</td>
             </template>
             <td
-              class="mono"
+              class="num"
               :class="
                 Number.isFinite(pl(p))
                   ? pl(p) >= 0

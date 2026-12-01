@@ -354,14 +354,14 @@
           <div class="form-grid" style="margin-bottom: 18px">
             <div>
               <span class="field-label">Market data as of</span>
-              <p class="small mono" style="margin-top: 5px">
+              <p class="small num" style="margin-top: 5px">
                 {{ datefmt(analysis.market_data_as_of || analysis.created_at) }}
                 UTC+7
               </p>
             </div>
             <div>
               <span class="field-label">Reassess at</span>
-              <p class="small mono" style="margin-top: 5px">
+              <p class="small num" style="margin-top: 5px">
                 {{ datefmt(analysis.reassess_at) }} UTC+7
               </p>
             </div>
@@ -524,7 +524,7 @@
         <!-- Plan details -->
         <template v-else-if="type === 'plan-details' && plan">
           <div class="row" style="margin-bottom: 16px">
-            <Badge :value="plan.state" /><span class="mono small muted">{{
+            <Badge :value="plan.state" /><span class="num small muted">{{
               plan.id
             }}</span>
           </div>
@@ -589,7 +589,7 @@
           >
             Do not retry this command. An operator must reconcile the outcome
             with broker history using request tag
-            <span class="mono">{{ command.result?.request_tag || "—" }}</span
+            <span class="num">{{ command.result?.request_tag || "—" }}</span
             >.
           </div>
           <div
@@ -600,7 +600,7 @@
             {{ command.result.error
             }}<template v-if="command.result.next_action">
               · Next:
-              <span class="mono">{{
+              <span class="num">{{
                 command.result.next_action
               }}</span></template
             >
@@ -659,11 +659,11 @@
             </thead>
             <tbody>
               <tr v-for="(b, i) in chartDataBars" :key="i">
-                <td class="mono">{{ timefmt(b.time * 1000) }}</td>
-                <td class="mono">{{ money(b.open) }}</td>
-                <td class="mono">{{ money(b.high) }}</td>
-                <td class="mono">{{ money(b.low) }}</td>
-                <td class="mono">{{ money(b.close) }}</td>
+                <td class="num">{{ timefmt(b.time * 1000) }}</td>
+                <td class="num">{{ money(b.open) }}</td>
+                <td class="num">{{ money(b.high) }}</td>
+                <td class="num">{{ money(b.low) }}</td>
+                <td class="num">{{ money(b.close) }}</td>
               </tr>
             </tbody>
           </table>

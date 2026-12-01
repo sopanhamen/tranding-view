@@ -101,12 +101,12 @@ function askCancel(id: string) {
               </thead>
               <tbody>
                 <tr v-for="c in state.commands" :key="c.id">
-                  <td class="mono nowrap">
+                  <td class="num nowrap">
                     {{ c.created_at ? datefmt(c.created_at) : "—" }}
                   </td>
                   <td>
                     {{ humanize(c.kind) }}<br /><span
-                      class="mono small subtle"
+                      class="num small subtle"
                       >{{ short(c.id) }}</span
                     >
                   </td>

@@ -110,7 +110,7 @@ function onReview() {
       </div>
       <div>
         <span>Reward / risk</span>
-        <strong class="mono">{{ targets[0]?.rr ? '1 : ' + targets[0].rr.toFixed(2) : '—' }}</strong>
+        <strong class="num">{{ targets[0]?.rr ? '1 : ' + targets[0].rr.toFixed(2) : '—' }}</strong>
       </div>
     </div>
 

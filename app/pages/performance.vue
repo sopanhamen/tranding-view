@@ -69,7 +69,7 @@ watch(() => [state.perfSource, state.perfTimeframe, state.mode], loadPerformance
           <div class="panel-head">
             <h2>Recorded trades</h2>
             <span v-if="sample" class="row small" style="gap: 6px; flex-wrap: wrap">
-              <template v-for="o in OUTCOMES" :key="o"><Badge v-if="sample[o]" :value="o" /><span v-if="sample[o]" class="mono">{{ sample[o] }}</span></template>
+              <template v-for="o in OUTCOMES" :key="o"><Badge v-if="sample[o]" :value="o" /><span v-if="sample[o]" class="num">{{ sample[o] }}</span></template>
             </span>
           </div>
           <div v-if="state.trades.length" class="table-wrap">
@@ -77,12 +77,12 @@ watch(() => [state.perfSource, state.perfTimeframe, state.mode], loadPerformance
               <thead><tr><th>Opened (UTC+7)</th><th>Side</th><th>Lots</th><th>Entry → close</th><th>R</th><th>P/L</th><th>Outcome</th></tr></thead>
               <tbody>
                 <tr v-for="t in state.trades" :key="t.id">
-                  <td class="mono nowrap">{{ datefmt(t.opened_at) }}<br ><span class="small subtle">{{ humanize(t.strategy) }} · {{ t.timeframe || '—' }}</span></td>
+                  <td class="num nowrap">{{ datefmt(t.opened_at) }}<br ><span class="small subtle">{{ humanize(t.strategy) }} · {{ t.timeframe || '—' }}</span></td>
                   <td><span class="side-indicator" :class="{ sell: t.side === 'SELL' }">{{ t.side }}</span></td>
-                  <td class="mono">{{ money(t.volume) }}</td>
-                  <td class="mono nowrap">{{ money(t.entry_price) }} → {{ t.close_price ? money(t.close_price) : 'open' }}</td>
-                  <td class="mono" :class="t.realised_r == null ? '' : t.realised_r >= 0 ? 'positive' : 'negative'">{{ t.realised_r == null ? '—' : t.realised_r.toFixed(2) }}</td>
-                  <td class="mono" :class="t.realised_pnl == null ? '' : t.realised_pnl >= 0 ? 'positive' : 'negative'">{{ t.realised_pnl == null ? '—' : accountMoney(t.realised_pnl, state.account.currency) }}</td>
+                  <td class="num">{{ money(t.volume) }}</td>
+                  <td class="num nowrap">{{ money(t.entry_price) }} → {{ t.close_price ? money(t.close_price) : 'open' }}</td>
+                  <td class="num" :class="t.realised_r == null ? '' : t.realised_r >= 0 ? 'positive' : 'negative'">{{ t.realised_r == null ? '—' : t.realised_r.toFixed(2) }}</td>
+                  <td class="num" :class="t.realised_pnl == null ? '' : t.realised_pnl >= 0 ? 'positive' : 'negative'">{{ t.realised_pnl == null ? '—' : accountMoney(t.realised_pnl, state.account.currency) }}</td>
                   <td><Badge :value="t.outcome" /></td>
                 </tr>
               </tbody>

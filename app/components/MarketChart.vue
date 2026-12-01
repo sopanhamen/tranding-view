@@ -73,9 +73,9 @@ function onCrosshair() {
           <span class="badge" :class="live ? 'green' : 'amber'">{{
             live
               ? state.brokerBackend === "mock"
-                ? "API MOCK"
-                : "SNAPSHOT"
-              : "NOT CONNECTED"
+                ? "API mock"
+                : "Snapshot"
+              : "Not connected"
           }}</span>
         </div>
         <p>
@@ -220,6 +220,6 @@ function onCrosshair() {
         live ? "Updated " + timefmt(state.updatedAt) : "Connect an MT5 account"
       }}</span>
     </div>
-    <span class="mono">{{ state.tf }} / UTC+7</span>
+    <span class="num">{{ state.tf }} / UTC+7</span>
   </div>
 </template>

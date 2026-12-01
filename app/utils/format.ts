@@ -86,13 +86,33 @@ export function badgeTone(value: string): 'green' | 'red' | 'amber' {
       'WIN',
       'CONNECTED',
       'PARTIALLY_CLOSED',
+      'OK',
+      'PASS',
+      'APPROVED',
+      'SETUP',
+      'TRADE_CANDIDATE',
+      'BUY_CANDIDATE',
+      'MANAGED',
     ].includes(value)
   )
     return 'green'
   if (
-    ['UNKNOWN', 'REJECTED', 'INVALIDATED', 'BLOCKED', 'SELL', 'BEARISH', 'LOSS', 'UNRESOLVED', 'NO_TRADE', 'UNAUTHORIZED'].includes(
-      value,
-    )
+    [
+      'UNKNOWN',
+      'REJECTED',
+      'INVALIDATED',
+      'BLOCKED',
+      'SELL',
+      'BEARISH',
+      'LOSS',
+      'UNRESOLVED',
+      'NO_TRADE',
+      'UNAUTHORIZED',
+      'FAIL',
+      'SELL_CANDIDATE',
+      'HIGH_VOLATILITY',
+      'NOT_APPROVED',
+    ].includes(value)
   )
     return 'red'
   return 'amber'
@@ -127,11 +147,8 @@ export const humanize = (v: unknown): string => {
         raw = '[unserializable]'
       }
     } else {
-      try {
-        raw = JSON.stringify(v) ?? String(v)
-      } catch {
-        raw = String(v)
-      }
+      // JSON.stringify would wrap strings in quotes
+      raw = String(v)
     }
   }
   const s = raw.replaceAll('_', ' ').toLowerCase()

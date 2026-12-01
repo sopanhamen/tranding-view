@@ -31,7 +31,7 @@ const viewAllPath = computed(() =>
             <Icon name="wallet" />
             <div>
               <h3>Account equity</h3>
-              <p class="mono">{{ equity }}</p>
+              <p class="num">{{ equity }}</p>
               <small>{{ Number.isFinite(state.account.margin_free) ? 'Free margin ' + accountMoney(state.account.margin_free, state.account.currency) : 'Broker-reported equity' }}</small>
             </div>
           </div>

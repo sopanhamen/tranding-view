@@ -1,7 +1,9 @@
+@import '@fontsource-variable/archivo/wdth.css';
 @layer theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/utilities.css' layer(utilities);
 @import './aurum.css' layer(components);
+@import './v2.css' layer(components);
 
 /* Keep the original reset: Tailwind Preflight would alter the cloned chart/forms. */
 @theme inline {

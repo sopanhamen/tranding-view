@@ -3,41 +3,44 @@ version: alpha
 name: Aurum
 description: "A precise, graphite-and-gold workspace for conditional gold trading."
 colors:
-  background: "#0d1015"
-  surface: "#14181e"
-  raised: "#1a1f27"
-  border: "#2a303a"
-  primary: "#e8c47d"
-  success: "#6dd5ad"
-  danger: "#f38e94"
-  text: "#edf0f5"
-  muted: "#a0a9b7"
-  subtle: "#737f91"
-  focus: "#e8c47d"
+  background: "#111317"
+  surface: "#181b20"
+  raised: "#20242a"
+  border: "#2c3138"
+  primary: "#e3bc6a"
+  success: "#62cfa2"
+  danger: "#f0868c"
+  text: "#eceef1"
+  muted: "#9ca4b0"
+  subtle: "#7d8693"
+  focus: "#e3bc6a"
   scrollbar-thumb: "#46505f"
-  scrollbar-track: "#14181e"
+  scrollbar-track: "#181b20"
   scrollbar-hover: "#69768a"
+  inset: "#14171b"
+  ink: "#1c1608"
 typography:
   sans:
-    fontFamily: "Aptos, Segoe UI, sans-serif"
+    fontFamily: "Archivo Variable, Aptos, Segoe UI, sans-serif"
   display:
-    fontFamily: "Aptos Display, Segoe UI, sans-serif"
+    fontFamily: "Archivo Variable, Aptos Display, Segoe UI, sans-serif"
+    fontStretch: "125%"
   mono:
     fontFamily: "Cascadia Code, SFMono-Regular, Consolas, monospace"
 rounded:
-  DEFAULT: "10px"
-  control: "6px"
-  dialog: "12px"
+  DEFAULT: "12px"
+  control: "7px"
+  dialog: "16px"
 spacing:
-  panel-gap: "18px"
-  page-padding: "30px"
+  panel-gap: "20px"
+  page-padding: "32px"
 components:
   button:
     height: "36px"
   card:
-    rounded: "10px"
-  dialog:
     rounded: "12px"
+  dialog:
+    rounded: "16px"
 ---
 
 # Aurum Design System
@@ -52,11 +55,11 @@ Runtime token ownership is Model B: `src/styles.css` :root is canonical. This fi
 
 ## Colors
 
-Background, surface and raised create quiet hierarchy without arbitrary gradients. Primary is for the main analyse/review action and selected navigation. Success/danger pair color with action/status text. Muted text is the body helper baseline; subtle is limited to secondary labels. Focus uses primary with a 2px outline and 3px offset. Scrollbar tokens apply globally, including hover/active and forced-colors fallback. All broker-like data in demo mode is labeled simulated.
+Background, surface and raised create quiet hierarchy without arbitrary gradients. Panels separate from the ground by tone, not outline; rules divide only inside a panel, and only controls (inputs, outline buttons, segmented) keep borders. Inset is the well inside a panel (table heads, metric cells, signal cards). Ledger strips (summary and insight rows) are one plate split by 1px rules, never a row of identical cards. Primary is for the main analyse/review action and selected navigation. Success/danger pair color with action/status text. Muted text is the body helper baseline; subtle is limited to secondary labels. Focus uses primary with a 2px outline and 3px offset. Scrollbar tokens apply globally, including hover/active and forced-colors fallback. All broker-like data in demo mode is labeled simulated.
 
 ## Typography
 
-Display uses Aptos Display/Segoe UI at 27px/600 for page titles. Body uses Aptos/Segoe UI, primarily 12–14px for a dense trading tool, with small technical captions. Prices and IDs use Cascadia Code/Consolas and tabular numerals. These system stacks avoid external font requests and layout shifts. UI language is English; no Japan-market, Japanese-locale or Japanese-content scope is implied.
+One family, Archivo Variable, bundled from @fontsource-variable/archivo (no third-party font requests). Its width axis carries the hierarchy: stamped figures (live price, equity, P/L, regime, page titles at 30px/640) run expanded at --wide (125%), like a bar's hallmark; interface text runs at 100%. Body is 13–14px with a 12px floor. All numbers are tabular; the .num class marks tabular data (prices, volumes, tickets). Monospace (Cascadia Code) is reserved for code, JSON, API paths and strategy identifiers. Labels are sentence case; API states are shown in sentence case by Badge. UI language is English; no Japan-market, Japanese-locale or Japanese-content scope is implied.
 
 ## Layout
 
@@ -68,7 +71,7 @@ Borders and tonal surfaces establish hierarchy. Only modal dialogs have a deep s
 
 ## Shapes
 
-10px panel radius, 6px controls, 12px dialogs. Small square level marks encode entry/SL/TP; circular gold Au marks identify the instrument. Gold hexagonal brand mark recalls the metal, without image assets.
+12px panel radius, 7px controls, 16px dialogs, pill badges and tags. Small square level marks encode entry/SL/TP; circular gold Au marks identify the instrument. Gold hexagonal brand mark recalls the metal, without image assets.
 
 ## Components
 

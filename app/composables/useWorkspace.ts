@@ -28,7 +28,11 @@ export type RouteName =
   | "activity"
   | "performance"
   | "connection"
-  | "api";
+  | "api"
+  | "desk"
+  | "strategies"
+  | "monitor"
+  | "journal";
 
 export const ROUTE_PATHS: Record<RouteName, string> = {
   market: "/",
@@ -39,6 +43,10 @@ export const ROUTE_PATHS: Record<RouteName, string> = {
   performance: "/performance",
   connection: "/connection",
   api: "/api",
+  desk: "/v2",
+  strategies: "/v2/strategies",
+  monitor: "/v2/monitor",
+  journal: "/v2/journal",
 };
 
 export interface Upload {
@@ -974,7 +982,7 @@ async function captureChart(svgSource: string) {
       .replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" ')
       .replace(
         "<title",
-        '<style>text{font-family:monospace;fill:#a0a9b7;font-size:9px}</style><rect width="900" height="385" fill="#14181e"/><title',
+        '<style>text{font-family:monospace;fill:#9ca4b0;font-size:9px}</style><rect width="900" height="385" fill="#181b20"/><title',
       );
     const url = URL.createObjectURL(
       new Blob([source], { type: "image/svg+xml" }),

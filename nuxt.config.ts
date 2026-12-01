@@ -11,7 +11,7 @@ export default defineNuxtConfig({
     title: 'Aurum — Gold Trading Workspace',
     htmlAttrs: { lang: 'en' },
     meta: [
-      { name: 'theme-color', content: '#0d1015' },
+      { name: 'theme-color', content: '#111317' },
       { name: 'description', content: 'Analyse charts, review conditional setups and manage MT5 positions.' },
     ],
   } },

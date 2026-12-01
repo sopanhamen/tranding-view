@@ -62,10 +62,10 @@ function askDisconnect() {
               <template v-if="connected">
                 <div><dt>Leverage · margin</dt><dd>{{ state.account.leverage ? '1:' + state.account.leverage : '—' }} · {{ humanize(state.account.margin_mode) || '—' }}</dd></div>
                 <div><dt>Terminal login</dt><dd :class="loginError(state.connectionList, state.connection?.id) ? 'negative' : ''">{{ terminalState }}</dd></div>
-                <div><dt>Connection id</dt><dd class="mono small">{{ state.connection?.id || '—' }}</dd></div>
+                <div><dt>Connection id</dt><dd class="num small">{{ state.connection?.id || '—' }}</dd></div>
                 <div><dt>Worker snapshot</dt><dd :class="state.health?.fresh ? '' : 'negative'">{{ state.health?.fresh ? `${Math.round(state.health.snapshot_age_seconds)}s old · ${timefmt(state.health.snapshot_updated_at)}` : 'Stale — worker offline' }}</dd></div>
                 <div><dt>Broker · AI backend</dt><dd>{{ state.brokerBackend }} · {{ state.aiBackend }}</dd></div>
-                <div><dt>API origin</dt><dd class="mono small">{{ state.base }}</dd></div>
+                <div><dt>API origin</dt><dd class="num small">{{ state.base }}</dd></div>
               </template>
             </dl>
             <div class="notice" :class="{ amber: !connected }">

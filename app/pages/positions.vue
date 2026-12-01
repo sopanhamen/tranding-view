@@ -10,7 +10,7 @@ function askCancelPending(o: { ticket: string; order_type: string; price: number
     type: 'confirm',
     title: 'Cancel pending order?',
     description: `${humanize(o.order_type)} ${money(o.volume)} lots at ${money(o.price)}`,
-    bodyHtml: `<div class="notice">Order <span class="mono">${esc(o.ticket)}</span> stays live until the broker confirms removal. If it fills first, the cancel is rejected and you must close the new position instead.</div>`,
+    bodyHtml: `<div class="notice">Order <span class="num">${esc(o.ticket)}</span> stays live until the broker confirms removal. If it fills first, the cancel is rejected and you must close the new position instead.</div>`,
     label: 'Queue cancellation',
     danger: true,
     onConfirm: () => cancelPendingOrder(o.ticket),
@@ -73,7 +73,7 @@ function setQuery(query: string) {
           placeholder="Search symbol or ticket…"
           @update:model-value="setQuery"
         />
-        <span v-if="state.account.mode" class="badge" :class="state.account.mode === 'real' ? 'red' : 'amber'">{{ state.account.mode.toUpperCase() }} ACCOUNT</span>
+        <span v-if="state.account.mode" class="badge" :class="state.account.mode === 'real' ? 'red' : 'amber'">{{ state.account.mode.charAt(0).toUpperCase() + state.account.mode.slice(1) }} account</span>
       </div>
 
       <div id="position-results">
@@ -106,12 +106,12 @@ function setQuery(query: string) {
                   <strong>{{ humanize(o.order_type) }}</strong>
                   <span v-if="!o.managed" class="tag" title="Placed outside this app; read-only here">External</span>
                 </div>
-                <span class="mono small subtle">{{ o.ticket }}</span>
+                <span class="num small subtle">{{ o.ticket }}</span>
               </td>
-              <td class="mono">{{ money(o.volume) }}</td>
-              <td class="mono">{{ money(o.price) }}</td>
-              <td class="mono">{{ money(o.sl) }} / {{ money(o.tp) }}</td>
-              <td class="mono">{{ o.expiration ? datefmt(o.expiration) : 'GTC' }}</td>
+              <td class="num">{{ money(o.volume) }}</td>
+              <td class="num">{{ money(o.price) }}</td>
+              <td class="num">{{ money(o.sl) }} / {{ money(o.tp) }}</td>
+              <td class="num">{{ o.expiration ? datefmt(o.expiration) : 'GTC' }}</td>
               <td style="text-align: right">
                 <FormButton variant="ghost" :disabled="!o.managed" :title="o.managed ? undefined : 'Only app-placed orders can be cancelled'" @click="askCancelPending(o)">Cancel order</FormButton>
               </td>
