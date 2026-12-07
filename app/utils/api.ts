@@ -23,12 +23,14 @@ export const PENDING_TYPES = [
   "SELL_STOP",
 ];
 
+// Every /api/v1 route of the Gold Market & MT5 API v0.2.0 (/openapi.json):
+// [group, method, path, description]. The API reference page renders this list.
 export const ENDPOINTS: [string, string, string, string][] = [
   [
     "Worker",
     "GET",
     "/worker/health",
-    "Snapshot freshness, quote and queue state",
+    "Snapshot freshness, quote, queue state and active AI provider",
   ],
   [
     "MT5 connection",
@@ -50,7 +52,30 @@ export const ENDPOINTS: [string, string, string, string][] = [
     "Configured symbol and broker specification",
   ],
   ["Market", "GET", "/market/quote", "Bid, ask, spread and quote age"],
-  ["Market", "GET", "/market/candles", "Closed candles by timeframe"],
+  [
+    "Market",
+    "GET",
+    "/market/candles",
+    "Closed candles by timeframe, optionally with indicators",
+  ],
+  [
+    "AI config",
+    "GET",
+    "/ai/config",
+    "Provider and model analyses use; only the key's last four characters",
+  ],
+  [
+    "AI config",
+    "PUT",
+    "/ai/config",
+    "Store provider, model and key (encrypted) for every later analysis",
+  ],
+  [
+    "AI config",
+    "DELETE",
+    "/ai/config",
+    "Remove the stored provider; fall back to the server's AI_* settings",
+  ],
   [
     "AI analysis",
     "POST",
@@ -197,6 +222,26 @@ const CODE_COPY: Record<string, string> = {
   AI_FAILED:
     "The AI provider failed or returned an invalid analysis. No trade was created.",
   SYMBOL_UNSUPPORTED: "The server is configured for a different symbol.",
+  CONNECTION_NOT_FOUND:
+    "The server no longer knows this connection. Connect your account again.",
+  SWITCH_BLOCKED:
+    "Commands are still executing on the current account. Wait for them, or cancel queued ones, before switching.",
+  MOCK_DEMO_ONLY: "The server's mock broker only simulates demo accounts.",
+  AI_NOT_CONFIGURED:
+    "No AI provider is ready for analysis. Set one under Connection → AI provider.",
+  CREDENTIALS_KEY_MISSING:
+    "The server has no CREDENTIALS_KEY, so it cannot store an AI key. Set it on the server first.",
+  ANALYSIS_MISMATCH: "This analysis belongs to a different MT5 connection.",
+  SIDE_MISMATCH: "The order side differs from the analysis' proposed side.",
+  TP_INDEX_INVALID: "The selected take-profit target does not exist.",
+  NOT_FOUND: "This record was not found for the current connection.",
+  // Command `result.code` values reported by the worker.
+  TRADING_DISABLED: "The terminal or account has trading disabled.",
+  ORDER_ALREADY_FILLED:
+    "The pending order filled before it could be cancelled. Close the new position instead.",
+  CANCEL_REJECTED: "The broker rejected the cancellation.",
+  REAL_TRADING_DISABLED:
+    "Real-account trading is disabled on the server. Enable it there explicitly.",
   // v2
   STRATEGY_NOT_FOUND: "The server does not know this strategy.",
   NOT_A_CANDIDATE:
@@ -208,6 +253,20 @@ const CODE_COPY: Record<string, string> = {
     "The risk engine did not approve this order. Check the rejections and try again.",
   IDEMPOTENCY_KEY_REQUIRED:
     "Cancelling a pending order needs an idempotency key. Reopen the action and try again.",
+};
+
+// Plain-language copy for a stable server/worker code, or null when unknown.
+export const codeText = (code: string | null | undefined): string | null =>
+  (code && CODE_COPY[code]) || null;
+
+// `data.execution_blockers` values the server's policy adds to an analysis.
+const BLOCKER_COPY: Record<string, string> = {
+  ECONOMIC_CALENDAR_UNAVAILABLE:
+    "No economic calendar is configured, so news risk cannot be ruled out.",
+  SYNTHETIC_MARKET: "The market data is simulated (mock broker); it never executes.",
+  LEVELS_FAR_FROM_MARKET: "The proposed levels sit too far from the live price.",
+  STRATEGY_LEVELS_CHANGED:
+    "The AI altered the deterministic setup's levels instead of adopting them unchanged.",
 };
 
 export function errorMessage(error: unknown): string {
@@ -328,7 +387,9 @@ export function blockingReasons(analysis: any, now = Date.now()): Reason[] {
 
 export function reasonText(r: Reason): string {
   if (r.code === "ANALYSIS_BLOCKED")
-    return r.message.replaceAll("_", " ").toLowerCase();
+    return (
+      BLOCKER_COPY[r.message] ?? r.message.replaceAll("_", " ").toLowerCase()
+    );
   if (r.code === "NO_SETUP") return "No trade setup was proposed.";
   return CODE_COPY[r.code] ?? r.message;
 }
@@ -464,6 +525,51 @@ export function connectionBody(values: ConnectionValues): any {
     password: values.password,
     server,
     broker: values.broker.trim() || null,
+  };
+}
+
+// ---- AI provider -----------------------------------------------------------------
+
+export type AiProvider = "openai" | "anthropic" | "openai_compatible";
+
+export const AI_PROVIDERS: { value: AiProvider; label: string }[] = [
+  { value: "openai", label: "OpenAI" },
+  { value: "anthropic", label: "Anthropic" },
+  { value: "openai_compatible", label: "OpenAI-compatible" },
+];
+
+export interface AiConfigValues {
+  provider: AiProvider;
+  model: string;
+  apiKey: string;
+  baseUrl: string;
+}
+
+// PUT /ai/config body. `base_url` is required for openai_compatible and an
+// optional proxy otherwise.
+export function aiConfigBody(values: AiConfigValues): any {
+  const model = values.model.trim();
+  if (!model) throw new Error("Enter an image-capable model name.");
+  const apiKey = values.apiKey.trim();
+  if (!apiKey) throw new Error("Enter the provider API key.");
+  const baseUrl = values.baseUrl.trim();
+  if (values.provider === "openai_compatible" && !baseUrl)
+    throw new Error("An OpenAI-compatible provider needs its base URL.");
+  if (baseUrl) {
+    let url: URL;
+    try {
+      url = new URL(baseUrl);
+    } catch {
+      throw new Error("Enter a valid base URL, e.g. https://api.example.com/v1.");
+    }
+    if (!["http:", "https:"].includes(url.protocol))
+      throw new Error("The base URL must use HTTP or HTTPS.");
+  }
+  return {
+    provider: values.provider,
+    model,
+    api_key: apiKey,
+    base_url: baseUrl || null,
   };
 }
 
@@ -613,11 +719,25 @@ export class ApiClient {
     return this.get("/market/quote");
   }
 
-  candles(tf: string, count = 150) {
+  candles(tf: string, count = 150, withIndicators = false) {
     return this.get("/market/candles", {
       timeframe: tf,
-      count: Math.min(count, 200),
+      count: Math.min(Math.max(count, 1), 200),
+      with_indicators: withIndicators || undefined,
     });
+  }
+
+  // AI provider (owner-scoped, no connection_id). The key is never returned.
+  aiConfig() {
+    return this.send("/ai/config");
+  }
+
+  setAiConfig(body: any) {
+    return this.send("/ai/config", { method: "PUT", body });
+  }
+
+  resetAiConfig() {
+    return this.send("/ai/config", { method: "DELETE" });
   }
 
   analyse(form: FormData) {
@@ -729,13 +849,22 @@ export class ApiClient {
     timeframe?: string;
     strategy?: string;
     symbol?: string;
+    side?: "BUY" | "SELL";
     since?: string;
     until?: string;
   }) {
     return this.get("/stats/performance", params);
   }
 
-  audit(limit = 100, filters: Record<string, string> = {}) {
+  audit(
+    limit = 100,
+    filters: {
+      analysis_id?: string;
+      plan_id?: string;
+      command_id?: string;
+      position_ticket?: string;
+    } = {},
+  ) {
     return this.get("/audit", { limit, ...filters });
   }
 

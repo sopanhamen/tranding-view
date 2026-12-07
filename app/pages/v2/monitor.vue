@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, watch } from 'vue'
 import { useWorkspace } from '~/composables/useWorkspace'
 import { useStrategyDesk } from '~/composables/useStrategyDesk'
-import { money, accountMoney, datefmt, humanize, short } from '~/utils/format'
+import { money, accountMoney, datefmt, humanize, short, level } from '~/utils/format'
 
 const { state, openModal } = useWorkspace()
 const { desk, loadMonitor, askCancelCommand, askCancelPending } = useStrategyDesk()
@@ -111,7 +111,7 @@ watch(() => state.connection?.id, loadMonitor)
                   </td>
                   <td class="num">{{ money(o.volume) }}</td>
                   <td class="num">{{ money(o.price) }}</td>
-                  <td class="num">{{ money(o.sl) }} / {{ money(o.tp) }}</td>
+                  <td class="num">{{ level(o.sl) }} / {{ level(o.tp) }}</td>
                   <td class="num">{{ o.expiration ? datefmt(o.expiration) : 'GTC' }}</td>
                   <td class="table-actions">
                     <FormButton variant="ghost" :disabled="!o.managed" :title="o.managed ? undefined : 'Only app-placed orders can be cancelled'" @click="askCancelPending(o)">Cancel order</FormButton>
@@ -155,7 +155,7 @@ watch(() => state.connection?.id, loadMonitor)
                   <td><span class="side-indicator" :class="{ sell: p.side === 'SELL' }">{{ p.side }}</span></td>
                   <td class="num">{{ money(p.volume) }}</td>
                   <td class="num">{{ money(p.price_open) }}</td>
-                  <td class="num">{{ money(p.sl) }} / {{ money(p.tp) }}</td>
+                  <td class="num">{{ level(p.sl) }} / {{ level(p.tp) }}</td>
                   <td class="num" :class="(p.profit ?? 0) >= 0 ? 'positive' : 'negative'">{{ accountMoney(p.profit, currency) }}</td>
                 </tr>
               </tbody>

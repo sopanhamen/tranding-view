@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useWorkspace } from "~/composables/useWorkspace";
-import { money, accountMoney, timefmt } from "~/utils/format";
+import { money, accountMoney, timefmt, level } from "~/utils/format";
 
 const props = withDefaults(defineProps<{ rows: any[]; compact?: boolean }>(), {
   compact: false,
@@ -61,8 +61,8 @@ const pl = (p: any) => pnl(p);
             <td class="num">{{ money(p.volume) }}</td>
             <td class="num">{{ money(p.price_open) }}</td>
             <template v-if="!props.compact">
-              <td class="num">{{ money(p.sl) }}</td>
-              <td class="num">{{ money(p.tp) }}</td>
+              <td class="num">{{ level(p.sl) }}</td>
+              <td class="num">{{ level(p.tp) }}</td>
             </template>
             <td
               class="num"

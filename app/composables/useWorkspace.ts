@@ -6,6 +6,7 @@
 import { reactive, ref, readonly } from "vue";
 import {
   ApiClient,
+  aiConfigBody,
   connectionBody,
   errorMessage,
   executionBlocker,
@@ -13,6 +14,7 @@ import {
   isFinal,
   loginError,
   tradeKind,
+  type AiConfigValues,
   type ConnectionList,
   type ConnectionValues,
   type ExecutionValues,
@@ -103,6 +105,8 @@ interface WorkspaceState {
   now: number;
   brokerBackend: string;
   aiBackend: string;
+  // GET /ai/config: the provider POST /analyses uses (never the key itself).
+  aiConfig: any;
   showLevels: boolean;
   pendingKeys: Map<string, string>;
 }
@@ -157,6 +161,7 @@ const state = reactive<WorkspaceState>({
   now: Date.now(),
   brokerBackend: "",
   aiBackend: "",
+  aiConfig: null,
   showLevels: true,
   pendingKeys: new Map(),
 });
@@ -196,6 +201,7 @@ function resetSession() {
   state.account = emptyAccount();
   state.brokerBackend = "";
   state.aiBackend = "";
+  state.aiConfig = null;
   state.analysis = null;
   state.analyses = [];
   state.history = {};
@@ -420,6 +426,9 @@ async function refreshData(quiet = false, full = false) {
     const live = health.fresh && !state.historyOnly;
     const jobs: Record<string, Promise<any> | null> = {
       status: live ? api.status() : null,
+      // The specification is null until the worker publishes a fresh snapshot.
+      symbols: live && (!state.spec || every(12)) ? api.symbols() : null,
+      aiConfig: every(12) ? api.aiConfig() : null,
       positions: live ? api.positions() : null,
       pending: live ? api.pendingOrders() : null,
       plans: every(hot ? 1 : 2) ? api.plans(limitOf("plans")) : null,
@@ -443,6 +452,13 @@ async function refreshData(quiet = false, full = false) {
       switch (keys[i]) {
         case "status":
           state.account = { ...state.account, ...v.account };
+          break;
+        case "symbols":
+          state.symbol = v.symbols?.[0] ?? state.symbol;
+          state.spec = v.specification ?? state.spec;
+          break;
+        case "aiConfig":
+          state.aiConfig = v;
           break;
         case "positions":
           state.positions = v.positions;
@@ -550,9 +566,10 @@ async function loadPerformance() {
 // carries the GET /mt5/connections row fields (login, server, mode, active).
 async function startSession(api: ApiClient, health: any, connection: any) {
   const live = connection.active && health.fresh;
-  const [status, symbols] = await Promise.all([
+  const [status, symbols, aiConfig] = await Promise.all([
     live ? api.status().catch(() => null) : null,
     api.symbols().catch(() => null),
+    api.aiConfig().catch(() => null),
   ]);
   resetSession();
   state.api = api;
@@ -573,6 +590,7 @@ async function startSession(api: ApiClient, health: any, connection: any) {
   };
   state.symbol = symbols?.symbols?.[0] ?? "XAUUSD";
   state.spec = symbols?.specification ?? null;
+  state.aiConfig = aiConfig;
   state.perfSource = defaultPerfSource();
   await refreshData(true, true);
   return live;
@@ -858,6 +876,60 @@ async function cancelQueued(id: string) {
   }
 }
 
+// ---- AI provider ---------------------------------------------------------
+
+async function loadAiConfig() {
+  if (!state.api) return;
+  try {
+    state.aiConfig = await state.api.aiConfig();
+  } catch (error) {
+    toast(errorMessage(error));
+  }
+}
+
+async function saveAiConfig(values: AiConfigValues) {
+  modalError.value = "";
+  try {
+    if (!state.api) throw new Error("Connect your MT5 account first.");
+    const body = aiConfigBody(values);
+    modalBusy.value = true;
+    const config = await state.api.setAiConfig(body);
+    state.aiConfig = config;
+    state.aiBackend = config.provider;
+    closeModal();
+    toast(
+      `AI provider set to ${config.provider} · ${config.model}. The key is checked on the next analysis.`,
+    );
+  } catch (error) {
+    modalBusy.value = false;
+    formError(error);
+  }
+}
+
+async function resetAiConfig() {
+  try {
+    if (!state.api) throw new Error("Connect your MT5 account first.");
+    modalBusy.value = true;
+    const config = await state.api.resetAiConfig();
+    state.aiConfig = config;
+    state.aiBackend = config.provider;
+    closeModal();
+    toast("Stored AI provider removed. Analyses use the server settings.");
+  } catch (error) {
+    modalBusy.value = false;
+    formError(error);
+  }
+}
+
+// Why POST /analyses would fail before it is sent, or null.
+function aiBlocker(): string | null {
+  const c = state.aiConfig;
+  if (!c || c.ready) return null;
+  return c.source === "runtime"
+    ? "The stored AI key is unreadable on the server. Set the AI provider again under Connection."
+    : "No AI provider is configured for a real MT5 terminal. Set one under Connection → AI provider.";
+}
+
 function disconnect() {
   resetSession();
   closeModal();
@@ -937,6 +1009,11 @@ async function runAnalysis() {
   }
   if (state.notes.length > 500) {
     analysisError.value = "Keep notes to 500 characters or fewer.";
+    return;
+  }
+  const ai = aiBlocker();
+  if (ai) {
+    analysisError.value = ai;
     return;
   }
   state.analysing = true;
@@ -1103,6 +1180,7 @@ export function useWorkspace() {
     executionBlocker,
     exposureBlocked,
     sessionBlocker,
+    aiBlocker,
     // navigation
     go,
     setTimeframe,
@@ -1129,6 +1207,9 @@ export function useWorkspace() {
     cancelPendingOrder,
     cancelPlan,
     cancelQueued,
+    loadAiConfig,
+    saveAiConfig,
+    resetAiConfig,
     addFiles,
     removeUpload,
     runAnalysis,

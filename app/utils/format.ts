@@ -11,13 +11,21 @@ export function esc(x: unknown): string {
   )
 }
 
+// null, undefined and '' are "no value", not zero (Number(null) === 0).
+const numeric = (v: unknown): boolean =>
+  v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v))
+
 export const money = (v: unknown, d = 2): string =>
-  Number.isFinite(Number(v))
+  numeric(v)
     ? Number(v).toLocaleString('en-US', {
         minimumFractionDigits: d,
         maximumFractionDigits: d,
       })
     : '—'
+
+// MT5 reports an unset stop loss / take profit as 0.
+export const level = (v: unknown, d = 2): string =>
+  numeric(v) && Number(v) !== 0 ? money(v, d) : 'Not set'
 
 export const signed = (v: number): string =>
   (v >= 0 ? '+' : '−') + '$' + money(Math.abs(v))
@@ -135,7 +143,7 @@ export function relative(v: string | number | Date, now = Date.now()): string {
 }
 
 export const percent = (v: unknown, d = 1): string =>
-  Number.isFinite(Number(v)) ? (Number(v) * 100).toFixed(d) + '%' : '—'
+  numeric(v) ? (Number(v) * 100).toFixed(d) + '%' : '—'
 
 export const humanize = (v: unknown): string => {
   let raw = ''

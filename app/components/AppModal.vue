@@ -90,6 +90,67 @@
           </div>
         </form>
 
+        <!-- AI provider -->
+        <form
+          v-else-if="type === 'ai-config'"
+          novalidate
+          @submit.prevent="doSaveAi"
+        >
+          <div class="stack">
+            <FormField label="Provider">
+              <FormSegmented
+                v-model="aiProvider"
+                :options="AI_PROVIDERS"
+                aria-label="AI provider"
+              />
+            </FormField>
+            <div class="form-grid">
+              <FormInput
+                id="ai-model"
+                v-model="aiModel"
+                label="Model"
+                help="Image-capable, with structured output."
+                type="text"
+                :placeholder="AI_MODEL_HINTS[aiProvider]"
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <FormPassword
+                id="ai-key"
+                v-model="aiKey"
+                label="API key"
+                :help="
+                  state.aiConfig?.api_key_hint
+                    ? `Replaces the current key (${state.aiConfig.api_key_hint}). Stored encrypted; never returned.`
+                    : 'Stored encrypted on the server; never returned.'
+                "
+                autocomplete="off"
+              />
+            </div>
+            <FormInput
+              id="ai-base-url"
+              v-model="aiBaseUrl"
+              label="Base URL"
+              :optional="aiProvider !== 'openai_compatible'"
+              :help="
+                aiProvider === 'openai_compatible'
+                  ? 'Chat Completions endpoint with JSON-schema output (Gemini, DeepSeek, Groq, OpenRouter, Ollama…).'
+                  : 'Only for a proxy; leave empty for the provider’s own API.'
+              "
+              type="url"
+              placeholder="https://api.example.com/v1"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <div class="notice">
+              <Icon name="info" /> The key is not tested when saved. A wrong key
+              or model makes the next analysis fail with “AI provider failed”;
+              no trade is created.
+            </div>
+            <FormError :message="modalError" />
+          </div>
+        </form>
+
         <!-- Review trade -->
         <template v-else-if="type === 'review-trade'">
           <div class="modal-summary">
@@ -385,6 +446,95 @@
               </p>
             </div>
           </div>
+          <div class="modal-summary">
+            <div>
+              <span>Deterministic setup</span
+              ><strong>{{
+                setupInfo
+                  ? `${humanize(setupInfo.name)} v${setupInfo.version} · ${humanize(setupInfo.adoption)}`
+                  : "—"
+              }}</strong>
+            </div>
+            <div>
+              <span>Quote at analysis</span
+              ><strong class="num">{{
+                assessment?.quote
+                  ? `${money(assessment.quote.bid)} / ${money(assessment.quote.ask)}`
+                  : "—"
+              }}</strong>
+            </div>
+            <div>
+              <span>Quote inside zone</span
+              ><strong>{{
+                assessment?.entry
+                  ? assessment.entry.quote_inside_zone
+                    ? "Yes"
+                    : "No"
+                  : "—"
+              }}</strong>
+            </div>
+            <div>
+              <span>Model</span
+              ><strong class="small"
+                >{{ analysis.provenance?.model || "—"
+                }}{{
+                  analysis.provenance?.ai_config_source
+                    ? ` · ${analysis.provenance.ai_config_source === "runtime" ? "workspace config" : "server config"}`
+                    : ""
+                }}</strong
+              >
+            </div>
+          </div>
+          <div v-if="rrTargets.length" class="table-wrap" style="margin-bottom: 14px">
+            <table>
+              <thead>
+                <tr>
+                  <th>Target</th>
+                  <th>Price</th>
+                  <th>Gross R/R</th>
+                  <th>Net R/R</th>
+                  <th>Break-even win rate</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="t in rrTargets" :key="t.index">
+                  <td>TP{{ t.index + 1 }}</td>
+                  <td class="num">{{ money(t.price) }}</td>
+                  <td class="num">{{ fixedR(t.gross_reward_risk) }}</td>
+                  <td class="num">{{ fixedR(t.net_reward_risk) }}</td>
+                  <td class="num">
+                    {{
+                      percent(t.break_even_win_rate ?? t.gross_break_even_win_rate, 0)
+                    }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div v-if="probability" class="notice" style="margin-bottom: 14px">
+            <Icon name="bars" />
+            <span>
+              <strong>{{
+                probability.estimated_win_probability == null
+                  ? "No measured win probability"
+                  : `Historical win rate ${percent(probability.estimated_win_probability, 0)}`
+              }}</strong>
+              <template v-if="probability.ci95">
+                · 95% CI {{ percent(probability.ci95.low, 0) }}–{{
+                  percent(probability.ci95.high, 0)
+                }}</template
+              >
+              <template v-if="probability.decided_trades != null">
+                · {{ probability.decided_trades }} of
+                {{ probability.min_sample }} decided trades</template
+              >
+              <template v-if="probability.edge_lower_bound != null">
+                · edge lower bound
+                {{ (probability.edge_lower_bound * 100).toFixed(1) }} pts</template
+              >
+              <br><span class="small muted">{{ probability.explanation }}</span>
+            </span>
+          </div>
           <div
             v-if="blockingReasons(analysis, state.now).length"
             class="notice red"
@@ -408,13 +558,6 @@
               {{ analysis.assessment.limitations.map(humanize).join(" · ") }}
             </p>
           </div>
-          <p
-            v-if="analysis.assessment?.probability?.explanation"
-            class="hint"
-            style="margin-bottom: 14px"
-          >
-            {{ analysis.assessment.probability.explanation }}
-          </p>
           <details>
             <summary
               class="small muted"
@@ -485,7 +628,7 @@
             <div>
               <span>Current SL / TP</span
               ><strong
-                >{{ money(position.sl) }} / {{ money(position.tp) }}</strong
+                >{{ level(position.sl) }} / {{ level(position.tp) }}</strong
               >
             </div>
           </div>
@@ -598,7 +741,11 @@
             style="margin-bottom: 16px"
           >
             {{ command.result.error
-            }}<template v-if="command.result.next_action">
+            }}<template v-if="command.result.code">
+              · <span class="num">{{ command.result.code }}</span></template
+            ><template v-if="codeText(command.result.code)">
+              <br><span class="small">{{ codeText(command.result.code) }}</span></template
+            ><template v-if="command.result.next_action">
               · Next:
               <span class="num">{{
                 command.result.next_action
@@ -702,6 +849,17 @@
         </FormButton>
 
         <FormButton
+          v-else-if="type === 'ai-config'"
+          variant="primary"
+          icon="spark"
+          :loading="modalBusy"
+          loading-text="Saving…"
+          @click="doSaveAi"
+        >
+          Save AI provider
+        </FormButton>
+
+        <FormButton
           v-else-if="type === 'review-trade'"
           variant="primary"
           :icon="isOrder ? 'arrow' : 'plans'"
@@ -767,9 +925,12 @@ import {
   defaultBase,
 } from "~/composables/useWorkspace";
 import {
+  AI_PROVIDERS,
+  codeText,
   errorMessage,
   blockingReasons,
   reasonText,
+  type AiProvider,
   type ExecutionValues,
   type SizingType,
 } from "~/utils/api";
@@ -781,6 +942,8 @@ import {
   humanize,
   relative,
   accountMoney,
+  percent,
+  level,
 } from "~/utils/format";
 
 const {
@@ -790,6 +953,7 @@ const {
   modalBusy,
   closeModal,
   connectApi,
+  saveAiConfig,
   previewTrade,
   submitTrade,
   positionMutation,
@@ -816,6 +980,17 @@ const CONN_MODES: { value: "demo" | "real"; label: string }[] = [
   { value: "demo", label: "Demo account" },
   { value: "real", label: "Real account" },
 ];
+
+// --- AI provider form state ---
+const aiProvider = ref<AiProvider>("openai");
+const aiModel = ref("");
+const aiKey = ref("");
+const aiBaseUrl = ref("");
+const AI_MODEL_HINTS: Record<AiProvider, string> = {
+  openai: "e.g. gpt-6-astra",
+  anthropic: "e.g. claude-opus-5-5",
+  openai_compatible: "e.g. gemini-3-pro",
+};
 
 // --- review-trade form state ---
 const SIZING_DEFAULTS: Record<SizingType, string> = {
@@ -863,6 +1038,16 @@ const command = computed(() =>
 );
 const isOrder = computed(() => modal.value?.kind === "order");
 
+// Python-computed assessment stored with the analysis.
+const assessment = computed(() => analysis.value?.assessment ?? null);
+const setupInfo = computed(() => assessment.value?.strategy ?? null);
+const probability = computed(() => assessment.value?.probability ?? null);
+const rrTargets = computed<any[]>(
+  () => assessment.value?.reward_risk?.take_profits ?? [],
+);
+const fixedR = (v: unknown) =>
+  v != null && Number.isFinite(Number(v)) ? `${Number(v).toFixed(2)}R` : "—";
+
 const chartDataBars = computed(() => chartBars().slice(-10));
 const expandSvg = computed(() =>
   buildChartSvg(chartBars(), {
@@ -880,6 +1065,8 @@ const title = computed(() => {
   switch (m.type) {
     case "settings":
       return "Connect Your Trading Account";
+    case "ai-config":
+      return "AI provider";
     case "review-trade":
       return m.kind === "plan"
         ? "Review conditional trade plan"
@@ -911,6 +1098,8 @@ const description = computed(() => {
   switch (m.type) {
     case "settings":
       return "Log the worker’s MT5 terminal into your account. The password is stored encrypted on the server.";
+    case "ai-config":
+      return "The provider, model and key every later AI analysis uses.";
     case "review-trade":
       return `${state.symbol} · ${a.value?.proposed_side || "No direction"} · ${state.account.mode.toUpperCase()} account ${state.account.login ?? "—"}`;
     case "analysis-details":
@@ -1054,6 +1243,17 @@ function prepareSettingsModal() {
   connRealConfirm.value = false;
 }
 
+function prepareAiConfigModal() {
+  // Prefill provider/model/URL from the stored runtime config; the key is
+  // never returned, so it is always entered again.
+  const c = state.aiConfig;
+  const known = AI_PROVIDERS.some((p) => p.value === c?.provider);
+  aiProvider.value = known ? c.provider : "openai";
+  aiModel.value = known && c?.model ? c.model : "";
+  aiBaseUrl.value = known ? (c?.base_url ?? "") : "";
+  aiKey.value = "";
+}
+
 function prepareReviewTradeModal() {
   const d = a.value;
   setSizing("FIXED_LOTS");
@@ -1093,6 +1293,7 @@ watch(
       return;
     }
     if (m.type === "settings") prepareSettingsModal();
+    if (m.type === "ai-config") prepareAiConfigModal();
     if (m.type === "review-trade") prepareReviewTradeModal();
     if (m.type === "close-position") prepareClosePositionModal();
     if (m.type === "protection" && position.value) prepareProtectionModal();
@@ -1133,6 +1334,14 @@ function doConnect() {
     password: connPassword.value,
     server: connServer.value,
     broker: connBroker.value,
+  });
+}
+function doSaveAi() {
+  saveAiConfig({
+    provider: aiProvider.value,
+    model: aiModel.value,
+    apiKey: aiKey.value,
+    baseUrl: aiBaseUrl.value,
   });
 }
 function doSubmitTrade() {

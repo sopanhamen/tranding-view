@@ -3,6 +3,7 @@ import { computed } from "vue";
 import { useWorkspace, sizingLabel } from "~/composables/useWorkspace";
 import { short, download, datefmt, humanize } from "~/utils/format";
 import { csv } from "~/utils/records";
+import { codeText } from "~/utils/api";
 
 const { state, refreshData, openModal, cancelQueued, toast } = useWorkspace();
 
@@ -13,7 +14,7 @@ const hasUnknown = computed(() =>
 // One line that explains the row: the error, the broker ticket, or the request.
 function detail(c: any): string {
   const r = c.result ?? {};
-  if (r.error) return r.error;
+  if (r.error) return codeText(r.code) ?? r.error;
   if (r.position_ticket)
     return `Ticket ${r.position_ticket}${r.price ? " @ " + r.price : ""}`;
   if (r.broker_order) return `Order ${r.broker_order}`;
@@ -33,8 +34,23 @@ function exportHistory() {
         kind: c.kind,
         state: c.state,
         created_at: c.created_at,
+        updated_at: c.updated_at,
+        code: c.result?.code ?? "",
+        error: c.result?.error ?? "",
+        broker_order: c.result?.broker_order ?? "",
+        position_ticket: c.result?.position_ticket ?? c.data?.ticket ?? "",
       })),
-      ["id", "kind", "state", "created_at"],
+      [
+        "id",
+        "kind",
+        "state",
+        "created_at",
+        "updated_at",
+        "code",
+        "error",
+        "broker_order",
+        "position_ticket",
+      ],
     ),
     "text/csv",
   );

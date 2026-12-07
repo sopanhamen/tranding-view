@@ -1634,10 +1634,16 @@ td .button {
 .method.patch {
   color: #9aaaff;
 }
+.method.put {
+  color: #e0b85c;
+}
+.method.delete {
+  color: var(--danger, #f07178);
+}
 .api-row code {
   font-size: 12px;
 }
-.api-row span:last-child {
+.api-row > span:last-child {
   margin-left: auto;
   color: var(--muted);
   font-size: 12px;
@@ -2396,7 +2402,7 @@ dialog::backdrop {
   .api-row code {
     font-size: 12px;
   }
-  .api-row span:last-child {
+  .api-row > span:last-child {
     display: none;
   }
   .toolbar {

@@ -16,6 +16,8 @@ const {
   runAnalysis,
   captureChart,
   chartBars,
+  aiBlocker,
+  openModal,
 } = useWorkspace();
 
 const fileInput = ref<HTMLInputElement | null>(null);
@@ -232,6 +234,23 @@ function setCaptureTime(i: number, value: string) {
           </div>
 
           <div class="form-section">
+            <div
+              v-if="state.api && aiBlocker()"
+              class="notice amber"
+              style="margin-bottom: 12px"
+            >
+              <Icon name="spark" />
+              <span
+                >{{ aiBlocker() }}
+                <button
+                  type="button"
+                  class="details-toggle"
+                  @click="openModal({ type: 'ai-config' })"
+                >
+                  Set AI provider
+                </button></span
+              >
+            </div>
             <FormButton
               variant="primary"
               full
@@ -249,7 +268,7 @@ function setCaptureTime(i: number, value: string) {
                   ? "Connect your MT5 account to run an analysis."
                   : !state.connection || state.historyOnly
                     ? "Analysis needs a live MT5 snapshot. Start the worker to continue."
-                    : `Runs on the server with the ${state.aiBackend} AI backend. Nothing is traded.`
+                    : `Runs on the server with ${state.aiConfig?.provider ?? state.aiBackend}${state.aiConfig?.model ? " · " + state.aiConfig.model : ""}. Nothing is traded.`
               }}
             </p>
             <FormError :message="analysisError" role="status" />

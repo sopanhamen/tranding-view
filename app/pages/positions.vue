@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useWorkspace } from '~/composables/useWorkspace'
-import { money, timefmt, datefmt, humanize, accountMoney, esc } from '~/utils/format'
+import { money, timefmt, datefmt, humanize, accountMoney, esc, level } from '~/utils/format'
 
 const { state, pnl, refreshData, openModal, cancelPendingOrder } = useWorkspace()
 
@@ -110,7 +110,7 @@ function setQuery(query: string) {
               </td>
               <td class="num">{{ money(o.volume) }}</td>
               <td class="num">{{ money(o.price) }}</td>
-              <td class="num">{{ money(o.sl) }} / {{ money(o.tp) }}</td>
+              <td class="num">{{ level(o.sl) }} / {{ level(o.tp) }}</td>
               <td class="num">{{ o.expiration ? datefmt(o.expiration) : 'GTC' }}</td>
               <td style="text-align: right">
                 <FormButton variant="ghost" :disabled="!o.managed" :title="o.managed ? undefined : 'Only app-placed orders can be cancelled'" @click="askCancelPending(o)">Cancel order</FormButton>

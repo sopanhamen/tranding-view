@@ -23,6 +23,7 @@ const targets = computed(() => {
   return (a.value?.take_profits ?? []).map((price: number, i: number) => ({
     price,
     rr: rr[i]?.gross_reward_risk as number | null | undefined,
+    net: rr[i]?.net_reward_risk as number | null | undefined,
   }))
 })
 
@@ -110,7 +111,7 @@ function onReview() {
       </div>
       <div>
         <span>Reward / risk</span>
-        <strong class="num">{{ targets[0]?.rr ? '1 : ' + targets[0].rr.toFixed(2) : '—' }}</strong>
+        <strong class="num" title="Gross from the reference entry; net includes configured commission">{{ targets[0]?.rr ? '1 : ' + targets[0].rr.toFixed(2) : '—' }}<span v-if="targets[0]?.net && targets[0].net !== targets[0].rr" class="subtle small"> · net {{ targets[0].net.toFixed(2) }}</span></strong>
       </div>
     </div>
 
