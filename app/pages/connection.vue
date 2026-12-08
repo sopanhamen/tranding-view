@@ -1,23 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed } from 'vue'
 import { useWorkspace } from '~/composables/useWorkspace'
 import { loginError } from '~/utils/api'
-import { accountMoney, money, timefmt, datefmt, humanize } from '~/utils/format'
+import { accountMoney, money, timefmt, humanize } from '~/utils/format'
 
-const { state, openModal, refreshData, disconnect, loadAiConfig, resetAiConfig, modalBusy } = useWorkspace()
-
-onMounted(() => {
-  if (state.api) loadAiConfig()
-})
-
-const ai = computed(() => state.aiConfig)
-const PROVIDER_LABELS: Record<string, string> = {
-  openai: 'OpenAI',
-  anthropic: 'Anthropic',
-  openai_compatible: 'OpenAI-compatible',
-  mock: 'Mock (simulated)',
-}
-const providerLabel = (p?: string) => (p ? (PROVIDER_LABELS[p] ?? humanize(p)) : '—')
+const { state, openModal, refreshData, disconnect } = useWorkspace()
 
 // GET /mt5/symbols specification, in display order. Null until a fresh snapshot.
 const spec = computed(() => state.spec)
@@ -33,19 +20,6 @@ const SPEC_ROWS: [string, (s: any) => string][] = [
   ['Pending orders', (s) => (s.pending_supported == null ? '—' : s.pending_supported ? (s.expiration_specified_supported ? 'Supported · with expiry' : 'Supported') : 'Not supported')],
   ['Server UTC offset', (s) => (s.server_utc_offset_seconds == null ? '—' : `UTC${s.server_utc_offset_seconds >= 0 ? '+' : '−'}${Math.abs(s.server_utc_offset_seconds) / 3600}h${s.server_utc_offset_verified ? '' : ' (unverified)'}`)],
 ]
-
-function askResetAi() {
-  openModal({
-    type: 'confirm',
-    title: 'Remove the stored AI provider?',
-    description: 'Analyses fall back to the server’s AI_* settings.',
-    bodyHtml:
-      '<p class="muted small">The encrypted key is deleted on the server. If the server has no provider configured for a real MT5 terminal, analysis stays unavailable until you set one again.</p>',
-    label: 'Remove AI provider',
-    danger: true,
-    onConfirm: () => resetAiConfig(),
-  })
-}
 
 const connected = computed(() => !!state.api)
 const statusBadge = computed(() => {
@@ -75,7 +49,7 @@ function askDisconnect() {
 
 <template>
   <div>
-    <PageHeading title="Connection" desc="One workspace. One MT5 account per connection.">
+    <PageHeading title="MT5 connection" desc="One workspace. One MT5 account per connection.">
       <FormButton :variant="connected ? 'ghost' : 'primary'" icon="plug" @click="openModal({ type: 'settings' })">
         {{ connected ? 'Manage connection' : 'Connect your API' }}
       </FormButton>
@@ -105,44 +79,17 @@ function askDisconnect() {
                 <div><dt>Terminal login</dt><dd :class="loginError(state.connectionList, state.connection?.id) ? 'negative' : ''">{{ terminalState }}</dd></div>
                 <div><dt>Connection id</dt><dd class="num small">{{ state.connection?.id || '—' }}</dd></div>
                 <div><dt>Worker snapshot</dt><dd :class="state.health?.fresh ? '' : 'negative'">{{ state.health?.fresh ? `${Math.round(state.health.snapshot_age_seconds)}s old · ${timefmt(state.health.snapshot_updated_at)}` : 'Stale — worker offline' }}</dd></div>
-                <div><dt>Broker · AI backend</dt><dd>{{ state.brokerBackend }} · {{ state.aiBackend }}</dd></div>
+                <div><dt>Broker backend</dt><dd>{{ state.brokerBackend || '—' }}</dd></div>
                 <div><dt>API origin</dt><dd class="num small">{{ state.base }}</dd></div>
               </template>
             </dl>
             <div class="notice" :class="{ amber: !connected }">
               <Icon name="info" />
-              {{ connected ? 'Your API logs its Windows worker into this account. Reconnect with other credentials to switch accounts.' : 'Connect an MT5 account to load account details, market data and history from your API.' }}
+              {{ connected ? 'Your API logs its Windows worker into this account. Reconnect with other credentials to switch accounts.' : 'Connect an MT5 account to load account details and run the strategy engine.' }}
             </div>
             <div class="row" style="margin-top: 18px">
               <FormButton icon="refresh" @click="refreshData()">Check connection</FormButton>
               <FormButton v-if="connected" variant="ghost" @click="askDisconnect">Disconnect session</FormButton>
-            </div>
-          </div>
-        </section>
-
-        <section v-if="connected" class="panel">
-          <div class="panel-head">
-            <h2>AI provider</h2>
-            <Badge :value="!ai ? null : ai.ready ? 'READY' : 'NOT_CONFIGURED'" />
-          </div>
-          <div class="panel-body">
-            <dl class="connection-details">
-              <div><dt>Provider</dt><dd>{{ providerLabel(ai?.provider) }}</dd></div>
-              <div><dt>Model</dt><dd class="num small">{{ ai?.model || '—' }}</dd></div>
-              <div><dt>Configured by</dt><dd>{{ !ai ? '—' : ai.source === 'runtime' ? 'This workspace (stored on the server)' : 'Server settings (AI_*)' }}</dd></div>
-              <div><dt>API key</dt><dd class="num small">{{ ai?.api_key_hint ?? (ai ? 'Not set' : '—') }}</dd></div>
-              <div v-if="ai?.base_url"><dt>Base URL</dt><dd class="num small">{{ ai.base_url }}</dd></div>
-              <div v-if="ai?.updated_at"><dt>Updated</dt><dd class="num">{{ datefmt(ai.updated_at) }} UTC+7</dd></div>
-            </dl>
-            <div v-if="ai && !ai.ready" class="notice amber">
-              <Icon name="info" />
-              {{ ai.source === 'runtime' ? 'The stored key can no longer be read on the server. Set the provider again.' : 'The server only has the mock AI, which cannot analyse a real MT5 terminal. Set a provider to run AI analysis.' }}
-            </div>
-            <div class="row" style="margin-top: 18px">
-              <FormButton :variant="ai?.ready ? 'ghost' : 'primary'" icon="spark" @click="openModal({ type: 'ai-config' })">
-                {{ ai?.source === 'runtime' ? 'Change provider' : 'Set AI provider' }}
-              </FormButton>
-              <FormButton v-if="ai?.source === 'runtime'" variant="ghost" :loading="modalBusy" @click="askResetAi">Use server default</FormButton>
             </div>
           </div>
         </section>
@@ -168,10 +115,9 @@ function askDisconnect() {
           </div>
           <div class="panel-body" style="padding-top: 0">
             <div class="evidence-grid">
-              <div class="evidence-item row"><Icon name="database" cls="gold" /><div>Neon PostgreSQL<small>Analyses, plans and commands</small></div></div>
-              <div class="evidence-item row"><Icon name="spark" cls="gold" /><div>AI model provider<small>{{ ai ? providerLabel(ai.provider) + ' · ' + (ai.source === 'runtime' ? 'set here' : 'server settings') : 'Set on the server or here' }}</small></div></div>
+              <div class="evidence-item row"><Icon name="database" cls="gold" /><div>Neon PostgreSQL<small>Candidates, commands and trade journal</small></div></div>
             </div>
-            <p class="hint" style="margin-top: 16px">Database credentials stay on the server. The MT5 password and any AI key are sent once and stored encrypted there; neither is ever returned to this page. Android MT5 connects separately to the same broker account.</p>
+            <p class="hint" style="margin-top: 16px">Database credentials stay on the server. The MT5 password is sent once and stored encrypted there; it is never returned to this page. Android MT5 connects separately to the same broker account.</p>
           </div>
         </section>
       </div>

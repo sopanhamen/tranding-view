@@ -44,7 +44,6 @@ watch(() => state.connection?.id, loadMonitor)
       <div v-if="m?.exposure_blocked" class="status-banner red">
         <Icon name="lock" />
         <div><strong>New entries are blocked</strong><p>A submission has an unresolved broker outcome. Reconcile it before another entry. Closes and cancellations still work.</p></div>
-        <NuxtLink class="button ghost" to="/activity">Inspect activity</NuxtLink>
       </div>
 
       <div class="summary-grid four">
@@ -135,7 +134,7 @@ watch(() => state.connection?.id, loadMonitor)
                   <td><Badge :value="cmd.state" /><span v-if="cmd.state !== 'UNKNOWN'" class="spinner" style="margin-left: 6px" aria-label="In progress" /></td>
                   <td class="table-actions">
                     <FormButton v-if="cmd.state === 'QUEUED'" variant="ghost" @click="askCancelCommand(cmd)">Cancel</FormButton>
-                    <NuxtLink v-else-if="cmd.state === 'UNKNOWN'" class="button ghost" to="/activity">Reconcile</NuxtLink>
+                    <span v-else-if="cmd.state === 'UNKNOWN'" class="small muted">Awaiting reconciliation</span>
                   </td>
                 </tr>
               </tbody>

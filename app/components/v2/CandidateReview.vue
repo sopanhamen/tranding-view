@@ -177,12 +177,11 @@ const floorLeft = computed(() => `${Math.min(100, (floor.value / 3) * 100)}%`)
         <div class="panel-body">
           <p class="small muted" style="margin: 0 0 12px">
             <template v-if="!isFinal(cmd)">Queued for the worker. Not executed yet — this updates when the broker responds.</template>
-            <template v-else-if="cmd.state === 'UNKNOWN'">The broker outcome is unknown. Do not retry; reconcile it in Activity.</template>
+            <template v-else-if="cmd.state === 'UNKNOWN'">The broker outcome is unknown. Do not retry; track it in the trade monitor until it is reconciled.</template>
             <template v-else>{{ cmd.result?.error || 'The worker reported a final state.' }}</template>
           </p>
           <div class="row" style="gap: 10px; flex-wrap: wrap">
             <NuxtLink class="button ghost" to="/v2/monitor"><Icon name="monitor" />Open trade monitor</NuxtLink>
-            <NuxtLink class="button ghost" to="/activity"><Icon name="activity" />Activity</NuxtLink>
           </div>
         </div>
       </div>

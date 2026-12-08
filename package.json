@@ -19,6 +19,7 @@
     "@tailwindcss/vite": "^4.3.3",
     "@vueuse/core": "^15.0.0",
     "clsx": "latest",
+    "lightweight-charts": "^5",
     "motion-v": "^2.8.0",
     "nuxt": "latest",
     "tailwind-merge": "latest",

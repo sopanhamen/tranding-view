@@ -1,5 +1,6 @@
-// FastAPI client + execution helpers for the Gold Market & MT5 API v0.2.0
-// (/api/v1 workspace routes and the /api/v2 deterministic strategy pipeline).
+// FastAPI client + execution helpers for the Gold Market & MT5 API v0.2.0:
+// the /api/v1 MT5 connection routes and the /api/v2 deterministic strategy
+// pipeline.
 // Network transport goes through Nuxt $fetch (exposed as window.aurumFetch).
 
 export const TIMEFRAMES = ["M5", "M10", "M15", "M30", "H1", "H4"];
@@ -11,145 +12,9 @@ export const ACTIVE_STATES = new Set([
   "SUBMITTING",
   "PLACED",
 ]);
-export const UNCERTAIN_STATES = new Set(["UNKNOWN", "SUBMITTING"]);
 
 export const isFinal = (c: any): boolean =>
   c?.final ?? !ACTIVE_STATES.has(c?.state);
-
-export const PENDING_TYPES = [
-  "BUY_LIMIT",
-  "SELL_LIMIT",
-  "BUY_STOP",
-  "SELL_STOP",
-];
-
-// Every /api/v1 route of the Gold Market & MT5 API v0.2.0 (/openapi.json):
-// [group, method, path, description]. The API reference page renders this list.
-export const ENDPOINTS: [string, string, string, string][] = [
-  [
-    "Worker",
-    "GET",
-    "/worker/health",
-    "Snapshot freshness, quote, queue state and active AI provider",
-  ],
-  [
-    "MT5 connection",
-    "POST",
-    "/mt5/connections",
-    "Log the worker into an MT5 account; returns connection_id",
-  ],
-  [
-    "MT5 connection",
-    "GET",
-    "/mt5/connections",
-    "Saved connections, the active one and terminal login errors",
-  ],
-  ["MT5 connection", "GET", "/mt5/status", "Account and terminal status"],
-  [
-    "MT5 connection",
-    "GET",
-    "/mt5/symbols",
-    "Configured symbol and broker specification",
-  ],
-  ["Market", "GET", "/market/quote", "Bid, ask, spread and quote age"],
-  [
-    "Market",
-    "GET",
-    "/market/candles",
-    "Closed candles by timeframe, optionally with indicators",
-  ],
-  [
-    "AI config",
-    "GET",
-    "/ai/config",
-    "Provider and model analyses use; only the key's last four characters",
-  ],
-  [
-    "AI config",
-    "PUT",
-    "/ai/config",
-    "Store provider, model and key (encrypted) for every later analysis",
-  ],
-  [
-    "AI config",
-    "DELETE",
-    "/ai/config",
-    "Remove the stored provider; fall back to the server's AI_* settings",
-  ],
-  [
-    "AI analysis",
-    "POST",
-    "/analyses",
-    "Analyse snapshot data plus optional screenshots",
-  ],
-  ["AI analysis", "GET", "/analyses", "Recent analyses with eligibility"],
-  [
-    "AI analysis",
-    "GET",
-    "/analyses/{id}",
-    "Saved analysis, assessment and provenance",
-  ],
-  ["Trade plans", "POST", "/trade-plans", "Create a conditional plan"],
-  ["Trade plans", "GET", "/trade-plans", "Recent plans, optionally by state"],
-  ["Trade plans", "GET", "/trade-plans/{id}", "Track plan state"],
-  ["Trade plans", "POST", "/trade-plans/{id}/cancel", "Cancel a waiting plan"],
-  [
-    "Orders",
-    "POST",
-    "/orders/preview",
-    "Validate and price an order without queuing",
-  ],
-  ["Orders", "POST", "/orders", "Queue a market or pending order"],
-  ["Orders", "GET", "/commands", "Execution history"],
-  ["Orders", "GET", "/commands/{id}", "Check broker outcome"],
-  [
-    "Orders",
-    "POST",
-    "/commands/{id}/cancel",
-    "Cancel before the worker claims it",
-  ],
-  ["Pending orders", "GET", "/orders/pending", "Active broker pending orders"],
-  ["Pending orders", "GET", "/orders/pending/{ticket}", "One pending order"],
-  [
-    "Pending orders",
-    "POST",
-    "/orders/pending/{ticket}/cancel",
-    "Queue a pending-order cancellation",
-  ],
-  ["Positions", "GET", "/positions", "Open positions snapshot"],
-  ["Positions", "GET", "/positions/{ticket}", "One open position"],
-  ["Positions", "POST", "/positions/{ticket}/close", "Full or partial close"],
-  [
-    "Positions",
-    "PATCH",
-    "/positions/{ticket}/protection",
-    "Update stop loss and take profit",
-  ],
-  ["History", "GET", "/trades", "Recorded trade outcomes"],
-  ["History", "GET", "/trades/{id}", "One trade outcome"],
-  [
-    "History",
-    "GET",
-    "/stats/performance",
-    "Win rate with sample size and confidence interval",
-  ],
-  ["History", "GET", "/audit", "Append-only audit trail"],
-];
-
-// v2: deterministic regime-routed pipeline (no AI). Paths are under /api/v2.
-export const V2_ENDPOINTS: [string, string, string, string][] = [
-  ["Market", "GET", "/market/regime", "Regime of the closed candles and the strategy it routes to"],
-  ["Market", "GET", "/market/features", "Data quality and indicator features as strategies see them"],
-  ["Strategies", "GET", "/strategies", "Registry, frozen parameters and regime routing"],
-  ["Strategies", "POST", "/strategies/{id}/analyze", "Run one strategy; informational, nothing stored"],
-  ["Consensus", "POST", "/analysis/consensus", "Validate the routed signal; stores a candidate or WAIT"],
-  ["Risk", "POST", "/risk/validate", "Risk engine on a candidate; approved=false means WAIT"],
-  ["Orders", "POST", "/orders/preview", "Exact broker request the candidate would send"],
-  ["Orders", "POST", "/orders/execute", "Owner approval: queue the candidate's order"],
-  ["Orders", "POST", "/orders/cancel", "Cancel a queued command or a broker pending order"],
-  ["Trades", "GET", "/trades/monitor", "Open trades, pending orders and in-flight commands"],
-  ["Trades", "GET", "/trades/history", "Finished trades with performance per strategy version"],
-];
 
 export const REGIMES = ["TRENDING", "BREAKOUT", "RANGING", "HIGH_VOLATILITY", "UNCLEAR"];
 
@@ -253,11 +118,31 @@ const CODE_COPY: Record<string, string> = {
     "The risk engine did not approve this order. Check the rejections and try again.",
   IDEMPOTENCY_KEY_REQUIRED:
     "Cancelling a pending order needs an idempotency key. Reopen the action and try again.",
+  // Order validation codes (preview rejections and worker results).
+  STOPS_INVALID:
+    "Stop loss and take profit must sit on the correct sides of the entry, at least the broker's stops level away.",
+  PENDING_PRICE_INVALID:
+    "A limit rests below the ask (buy) or above the bid (sell); a stop rests on the other side, beyond the stops level.",
+  PRICE_PRECISION: "A price has more decimals than the broker allows.",
+  RISK_EXCEEDED: "The stop-loss risk exceeds the server's per-trade risk limit.",
+  DAILY_LOSS_LIMIT: "Today's loss limit would be exceeded. Only exits are allowed.",
+  SPREAD_EXCEEDED: "The spread is wider than your limit.",
+  VOLUME_EXCEEDS_LIMIT: "The volume exceeds the server's lot limit.",
+  VOLUME_STEP: "The volume breaks the symbol's minimum, maximum or step.",
+  POSITION_LIMIT: "The open-position limit is reached.",
+  PENDING_ORDER_LIMIT: "The pending-order limit is reached.",
+  EXPIRATION_INVALID: "The expiration is in the past.",
+  EXPIRATION_UNSUPPORTED:
+    "The broker does not allow an expiration on this symbol. Use good till cancelled.",
+  SL_WIDENED:
+    "The new stop is farther from entry than the current one. Allow a wider stop to confirm.",
+  NOT_MANAGED: "Only positions and orders placed by this app can be changed here.",
 };
 
-// Plain-language copy for a stable server/worker code, or null when unknown.
-export const codeText = (code: string | null | undefined): string | null =>
-  (code && CODE_COPY[code]) || null;
+// Plain-language text for a rejection `{ code, message }` from a preview or a
+// command result.
+export const rejectionText = (r: { code?: string; message?: string }): string =>
+  (r.code && CODE_COPY[r.code]) || r.message || r.code || "Rejected";
 
 // `data.execution_blockers` values the server's policy adds to an analysis.
 const BLOCKER_COPY: Record<string, string> = {
@@ -311,7 +196,7 @@ function toApiError(error: any): ApiError {
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1"]);
 
-export function validateBaseUrl(value: string): string {
+function validateBaseUrl(value: string): string {
   const url = new URL(value);
   if (url.username || url.password || url.search || url.hash)
     throw new Error(
@@ -402,15 +287,6 @@ export function executionBlocker(
   return reasons.length ? reasons.map(reasonText).join(" ") : null;
 }
 
-// What the analysis allows: an immediate order, a conditional plan, or nothing.
-export function tradeKind(analysis: any): "order" | "plan" | null {
-  const d = analysis?.data;
-  if (!d?.proposed_side) return null;
-  if (d.decision === "BUY" || d.decision === "SELL") return "order";
-  if (d.decision === "WAIT" && d.entry_rule) return "plan";
-  return null;
-}
-
 // ---- Execution payloads ------------------------------------------------------
 
 export type SizingType = "FIXED_LOTS" | "RISK_PERCENT" | "RISK_AMOUNT";
@@ -441,7 +317,7 @@ export function sizingBody(type: SizingType, raw: string): any {
   return { type, [field]: value };
 }
 
-// Sizing, target and slippage limits shared by v1 orders/plans and v2 candidates.
+// Sizing, target and slippage limits for a v2 candidate order.
 function orderLimits(values: ExecutionValues) {
   const limits = {
     sizing: sizingBody(values.sizingType, values.sizingValue),
@@ -458,34 +334,6 @@ function orderLimits(values: ExecutionValues) {
   return limits;
 }
 
-export function executionPayload(
-  analysis: any,
-  connectionId: string,
-  values: ExecutionValues,
-  kind: "plan" | "order",
-): any {
-  const common = {
-    analysis_id: analysis.id,
-    connection_id: connectionId,
-    ...orderLimits(values),
-  };
-
-  if (kind === "plan")
-    return { ...common, execution_mode: "WHEN_CONDITIONS_MET", max_entries: 1 };
-
-  const order = { ...common, side: analysis.data.proposed_side };
-  const orderType = values.orderType || "MARKET";
-  if (orderType === "MARKET") return { ...order, order_type: "MARKET" };
-
-  const price = Number(values.price);
-  const [lo, hi] = analysis.data.entry_zone;
-  if (!Number.isFinite(price) || price <= 0)
-    throw new Error("Enter a pending order price.");
-  if (price < lo || price > hi)
-    throw new Error("The order price must sit inside the entry zone.");
-  return { ...order, order_type: orderType, price };
-}
-
 // v2 candidate order: side, order type and price come from the candidate, so
 // only sizing, target and slippage limits travel.
 export function candidatePayload(
@@ -498,6 +346,66 @@ export function candidatePayload(
     connection_id: connectionId,
     ...orderLimits(values),
   };
+}
+
+// ---- Manual order ticket (trading screen) ------------------------------------
+
+export type TicketKind = "MARKET" | "LIMIT" | "STOP";
+
+export interface TicketValues {
+  side: "BUY" | "SELL";
+  kind: TicketKind;
+  price: string;
+  sl: string;
+  tp: string;
+  sizingType: SizingType;
+  sizingValue: string;
+  expiry: "GTC" | "DATE";
+  // datetime-local value in device-local time
+  expiration: string;
+  spread: string;
+  deviation: string;
+}
+
+export const orderTypeOf = (t: Pick<TicketValues, "side" | "kind">): string =>
+  t.kind === "MARKET" ? "MARKET" : `${t.side}_${t.kind}`;
+
+function positivePrice(raw: string, label: string): number {
+  const value = Number(raw);
+  if (!raw.trim() || !Number.isFinite(value) || value <= 0)
+    throw new Error(`Enter a ${label} price.`);
+  return value;
+}
+
+// POST /api/v2/orders/manual body. Throws a plain-language Error for input the
+// server would refuse with a 422; broker and risk rules stay server-side.
+export function manualPayload(connectionId: string, t: TicketValues): any {
+  const pending = t.kind !== "MARKET";
+  const body: any = {
+    connection_id: connectionId,
+    side: t.side,
+    order_type: orderTypeOf(t),
+    stop_loss: positivePrice(t.sl, "stop-loss"),
+    take_profit: positivePrice(t.tp, "take-profit"),
+    sizing: sizingBody(t.sizingType, t.sizingValue),
+    max_spread_points: Number(t.spread),
+    max_deviation_points: Number(t.deviation),
+  };
+  if (!Number.isFinite(body.max_spread_points) || body.max_spread_points <= 0)
+    throw new Error("Enter a positive spread limit.");
+  const deviation = body.max_deviation_points;
+  if (!Number.isInteger(deviation) || deviation < 0 || deviation > 1000)
+    throw new Error("Deviation must be a whole number from 0 to 1,000.");
+  if (pending) {
+    body.price = positivePrice(t.price, "order");
+    if (t.expiry === "DATE") {
+      const at = new Date(t.expiration);
+      if (!t.expiration || Number.isNaN(at.getTime()))
+        throw new Error("Choose when the pending order expires.");
+      body.expiration = at.toISOString();
+    } else body.expiration = null;
+  }
+  return body;
 }
 
 // ---- Connection ----------------------------------------------------------------
@@ -525,51 +433,6 @@ export function connectionBody(values: ConnectionValues): any {
     password: values.password,
     server,
     broker: values.broker.trim() || null,
-  };
-}
-
-// ---- AI provider -----------------------------------------------------------------
-
-export type AiProvider = "openai" | "anthropic" | "openai_compatible";
-
-export const AI_PROVIDERS: { value: AiProvider; label: string }[] = [
-  { value: "openai", label: "OpenAI" },
-  { value: "anthropic", label: "Anthropic" },
-  { value: "openai_compatible", label: "OpenAI-compatible" },
-];
-
-export interface AiConfigValues {
-  provider: AiProvider;
-  model: string;
-  apiKey: string;
-  baseUrl: string;
-}
-
-// PUT /ai/config body. `base_url` is required for openai_compatible and an
-// optional proxy otherwise.
-export function aiConfigBody(values: AiConfigValues): any {
-  const model = values.model.trim();
-  if (!model) throw new Error("Enter an image-capable model name.");
-  const apiKey = values.apiKey.trim();
-  if (!apiKey) throw new Error("Enter the provider API key.");
-  const baseUrl = values.baseUrl.trim();
-  if (values.provider === "openai_compatible" && !baseUrl)
-    throw new Error("An OpenAI-compatible provider needs its base URL.");
-  if (baseUrl) {
-    let url: URL;
-    try {
-      url = new URL(baseUrl);
-    } catch {
-      throw new Error("Enter a valid base URL, e.g. https://api.example.com/v1.");
-    }
-    if (!["http:", "https:"].includes(url.protocol))
-      throw new Error("The base URL must use HTTP or HTTPS.");
-  }
-  return {
-    provider: values.provider,
-    model,
-    api_key: apiKey,
-    base_url: baseUrl || null,
   };
 }
 
@@ -610,8 +473,6 @@ type Params = Record<string, unknown>;
 const V1 = "/api/v1";
 const V2 = "/api/v2";
 const DEFAULT_TIMEOUT = 20_000;
-// AI analysis with screenshots routinely takes over a minute.
-const ANALYSIS_TIMEOUT = 110_000;
 
 const query = (params: Params) => {
   const pairs = Object.entries(params)
@@ -667,22 +528,6 @@ export class ApiClient {
     }
   }
 
-  // v1 path with `connection_id` appended so callers never have to thread it
-  // through.
-  private scoped(path: string, params: Params = {}) {
-    return V1 + path + query({ ...params, connection_id: this.connectionId });
-  }
-
-  // Connection-scoped GET.
-  private get(path: string, params?: Params) {
-    return this.request(this.scoped(path, params));
-  }
-
-  // Connection-scoped POST with no body (cancellations).
-  private postScoped(path: string) {
-    return this.request(this.scoped(path), { method: "POST" });
-  }
-
   // Unscoped v1 call; the connection travels in the body when needed.
   private send(path: string, options: RequestOptions = {}) {
     return this.request(V1 + path, options);
@@ -693,7 +538,7 @@ export class ApiClient {
   }
 
   workerHealth() {
-    return this.send("/worker/health");
+    return this.request(V2 + "/worker/health");
   }
 
   // Resolves to { status, data }: 201 when the terminal is already on this
@@ -707,165 +552,19 @@ export class ApiClient {
     return { connections: v?.connections ?? [], terminal: v?.terminal ?? null };
   }
 
+  // The account and the symbol specification both come from GET /api/v2/account
+  // (which replaced /api/v1/mt5/status and /mt5/symbols).
   status() {
-    return this.get("/mt5/status");
+    return this.account();
   }
 
-  symbols() {
-    return this.get("/mt5/symbols");
-  }
-
-  quote() {
-    return this.get("/market/quote");
-  }
-
-  candles(tf: string, count = 150, withIndicators = false) {
-    return this.get("/market/candles", {
-      timeframe: tf,
-      count: Math.min(Math.max(count, 1), 200),
-      with_indicators: withIndicators || undefined,
-    });
-  }
-
-  // AI provider (owner-scoped, no connection_id). The key is never returned.
-  aiConfig() {
-    return this.send("/ai/config");
-  }
-
-  setAiConfig(body: any) {
-    return this.send("/ai/config", { method: "PUT", body });
-  }
-
-  resetAiConfig() {
-    return this.send("/ai/config", { method: "DELETE" });
-  }
-
-  analyse(form: FormData) {
-    return this.send("/analyses", {
-      method: "POST",
-      body: form,
-      timeout: ANALYSIS_TIMEOUT,
-    });
-  }
-
-  analyses(limit = 20) {
-    return this.get("/analyses", { limit });
-  }
-
-  analysis(id: string) {
-    return this.get(`/analyses/${seg(id)}`);
-  }
-
-  createPlan(body: any) {
-    return this.send("/trade-plans", { method: "POST", body });
-  }
-
-  plans(limit = 50, state?: string) {
-    return this.get("/trade-plans", { limit, state });
-  }
-
-  plan(id: string) {
-    return this.get(`/trade-plans/${seg(id)}`);
-  }
-
-  cancelPlan(id: string) {
-    return this.postScoped(`/trade-plans/${seg(id)}/cancel`);
-  }
-
-  preview(body: any, signal?: AbortSignal) {
-    return this.send("/orders/preview", { method: "POST", body, signal });
-  }
-
-  order(body: any, key: string) {
-    return this.send("/orders", {
-      method: "POST",
-      body,
-      idempotencyKey: key,
-    });
-  }
-
-  commands(limit = 50, state?: string, kind?: string) {
-    return this.get("/commands", { limit, state, kind });
+  async symbols() {
+    const v = await this.account();
+    return { symbols: [v.symbol], specification: v.specification };
   }
 
   command(id: string) {
-    return this.get(`/commands/${seg(id)}`);
-  }
-
-  cancelCommand(id: string) {
-    return this.postScoped(`/commands/${seg(id)}/cancel`);
-  }
-
-  pendingOrders() {
-    return this.get("/orders/pending");
-  }
-
-  pendingOrder(ticket: string) {
-    return this.get(`/orders/pending/${seg(ticket)}`);
-  }
-
-  cancelPending(ticket: string, key: string) {
-    return this.send(`/orders/pending/${seg(ticket)}/cancel`, {
-      method: "POST",
-      body: { connection_id: this.connectionId },
-      idempotencyKey: key,
-    });
-  }
-
-  positions() {
-    return this.get("/positions");
-  }
-
-  position(ticket: string) {
-    return this.get(`/positions/${seg(ticket)}`);
-  }
-
-  close(ticket: string, body: any, key: string) {
-    return this.send(`/positions/${seg(ticket)}/close`, {
-      method: "POST",
-      body,
-      idempotencyKey: key,
-    });
-  }
-
-  protection(ticket: string, body: any, key: string) {
-    return this.send(`/positions/${seg(ticket)}/protection`, {
-      method: "PATCH",
-      body,
-      idempotencyKey: key,
-    });
-  }
-
-  trades(limit = 50, outcome?: string, source?: string) {
-    return this.get("/trades", { limit, outcome, source });
-  }
-
-  trade(id: string) {
-    return this.get(`/trades/${seg(id)}`);
-  }
-
-  performance(params: {
-    source?: string;
-    timeframe?: string;
-    strategy?: string;
-    symbol?: string;
-    side?: "BUY" | "SELL";
-    since?: string;
-    until?: string;
-  }) {
-    return this.get("/stats/performance", params);
-  }
-
-  audit(
-    limit = 100,
-    filters: {
-      analysis_id?: string;
-      plan_id?: string;
-      command_id?: string;
-      position_ticket?: string;
-    } = {},
-  ) {
-    return this.get("/audit", { limit, ...filters });
+    return this.v2(`/commands/${seg(id)}`);
   }
 
   // ---- v2 ------------------------------------------------------------------
@@ -942,5 +641,58 @@ export class ApiClient {
     limit?: number;
   }) {
     return this.v2("/trades/history", params);
+  }
+
+  // ---- Trading screen ------------------------------------------------------
+
+  // status() and symbols() run in parallel on every refresh; they share one
+  // in-flight request instead of fetching /account twice.
+  private accountRequest: Promise<any> | null = null;
+
+  account() {
+    this.accountRequest ??= this.v2("/account").finally(() => {
+      this.accountRequest = null;
+    });
+    return this.accountRequest;
+  }
+
+  // Closed candles, the forming candle and the live quote. `since` returns only
+  // closed bars opened at or after it (incremental polling).
+  candles(timeframe: string, count = 200, since?: number) {
+    return this.v2("/market/candles", { timeframe, count, since });
+  }
+
+  positions() {
+    return this.v2("/positions");
+  }
+
+  pendingOrders() {
+    return this.v2("/orders/pending");
+  }
+
+  commands(params: { state?: string; kind?: string; limit?: number } = {}) {
+    return this.v2("/commands", params);
+  }
+
+  previewManual(body: any, signal?: AbortSignal) {
+    return this.v2Post("/orders/manual/preview", body, { signal });
+  }
+
+  placeManual(body: any, key: string) {
+    return this.v2Post("/orders/manual", body, { idempotencyKey: key });
+  }
+
+  closePosition(ticket: string, body: any, key: string) {
+    return this.v2Post(`/positions/${seg(ticket)}/close`, body, {
+      idempotencyKey: key,
+    });
+  }
+
+  changeProtection(ticket: string, body: any, key: string) {
+    return this.request(V2 + `/positions/${seg(ticket)}/protection`, {
+      method: "PATCH",
+      body,
+      idempotencyKey: key,
+    });
   }
 }
